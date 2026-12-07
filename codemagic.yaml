@@ -1,0 +1,32 @@
+# Build app iOS trên máy Mac của Codemagic (gói miễn phí), KHÔNG cần máy Mac
+# và KHÔNG cần tài khoản Apple Developer.
+#
+# Kết quả: file GK_LTDD.ipa CHƯA KÝ. Tải về rồi dùng Sideloadly trên Windows
+# để ký bằng Apple ID miễn phí và cài vào iPhone (app chạy được 7 ngày).
+
+workflows:
+  ios-unsigned:
+    name: iOS IPA chưa ký (cài bằng Sideloadly)
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Cài package
+        script: flutter pub get
+      - name: Build iOS release, không ký
+        # Phải dùng release: bản debug của Flutter không mở được trên iPhone
+        # nếu không cắm vào máy Mac đang chạy debugger.
+        script: flutter build ios --release --no-codesign
+      - name: Đóng gói thành file .ipa
+        script: |
+          cd build/ios/iphoneos
+          rm -rf Payload GK_LTDD.ipa
+          mkdir Payload
+          cp -R Runner.app Payload/
+          zip -qry GK_LTDD.ipa Payload
+          ls -lh GK_LTDD.ipa
+    artifacts:
+      - build/ios/iphoneos/GK_LTDD.ipa
