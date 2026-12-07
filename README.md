@@ -8,7 +8,7 @@ Bài tập giữa kỳ môn Lập trình di động.
 
 | Thành viên | MSSV | Phụ trách |
 |---|---|---|
-| Tô Minh Thức (nhóm trưởng) | 2380602201 | Lý thuyết, khoá ứng dụng `lock_screen.dart`, README, gộp PR |
+| Tô Minh Thức | 2380602201 | Lý thuyết, khoá ứng dụng `lock_screen.dart`, README, gộp PR |
 | Phan Thanh Trọng | 2380602351 | Cài đặt và cấu hình, `services/biometric_service.dart`, xử lý lỗi |
 | Phạm Thái Phong | 2380601685 | Giao diện `screens/secret_note_screen.dart`, demo, kiểm thử |
 
@@ -25,8 +25,7 @@ lib/
     └── biometric_service.dart     # Trọng
 ```
 
-Việc còn lại của từng người được đánh dấu `TODO(Tên)` trong code. Chi tiết xem [PHAN_CONG.md](PHAN_CONG.md).
-
+Việc còn lại của từng người được đánh dấu `TODO(Tên)` trong code.
 ## Cấu hình đã làm sẵn
 
 - **Android:** `minSdk` mặc định của Flutter là 24 (biometric_storage cần ≥ 23), quyền `USE_BIOMETRIC`, `MainActivity` kế thừa
@@ -47,4 +46,4 @@ Settings → Security → thêm vân tay, sau đó trong Extended controls → F
 
 1. `git checkout -b feature/<ten-phan>` (ví dụ `feature/service`, `feature/ui`)
 2. Commit, sau đó `git push -u origin feature/<ten-phan>`
-3. Tạo Pull Request vào `main`, nhóm trưởng duyệt và gộp.
+3. Tạo Pull Request vào `main` để duyệt và gộp.

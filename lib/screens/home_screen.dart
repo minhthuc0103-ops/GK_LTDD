@@ -10,7 +10,7 @@ class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
   static const _members = [
-    ('Tô Minh Thức', '2380602201', 'Nhóm trưởng · Lý thuyết, khoá ứng dụng'),
+    ('Tô Minh Thức', '2380602201', 'Lý thuyết, khoá ứng dụng'),
     ('Phan Thanh Trọng', '2380602351', 'Cài đặt, cấu hình, service'),
     ('Phạm Thái Phong', '2380601685', 'Giao diện, demo, kiểm thử'),
   ];
