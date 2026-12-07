@@ -12,6 +12,7 @@
 // để không đụng file của Trọng.
 
 import 'package:biometric_storage/biometric_storage.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'home_screen.dart';
@@ -110,8 +111,18 @@ class _LockScreenState extends State<LockScreen> {
 
       final saved = await storage.read();
       if (saved != _token) {
-        // Lần đầu dùng app: tạo khoá mở app (ghi cũng yêu cầu xác thực).
+        // Lần đầu dùng app: tạo khoá mở app.
+        // Android: ghi cũng hiện hộp thoại vân tay.
+        // iOS: ghi vào Keychain KHÔNG hỏi Face ID, chỉ đọc mới hỏi, nên đọc
+        // lại một lần để Face ID hiện ngay từ lần mở đầu tiên.
         await storage.write(_token);
+        if (defaultTargetPlatform == TargetPlatform.iOS) {
+          final check = await storage.read();
+          if (check != _token) {
+            _fail('Không tạo được khoá ứng dụng, vui lòng thử lại.');
+            return;
+          }
+        }
       }
       _enter();
     } on AuthException catch (e) {
