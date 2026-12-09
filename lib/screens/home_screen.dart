@@ -5,21 +5,24 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_info.dart';
+import '../models/member.dart';
 import '../services/biometric_service.dart';
 import '../widgets/common_widgets.dart';
+import 'folder_screen.dart';
 import 'lock_screen.dart';
-import 'secret_note_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, required this.service});
 
   final BiometricService service;
 
-  static const _members = [
-    ('Tô Minh Thức', '2380602201', 'Lý thuyết, khoá ứng dụng'),
-    ('Phan Thanh Trọng', '2380602351', 'Cài đặt, cấu hình, service'),
-    ('Phạm Thái Phong', '2380601685', 'Giao diện, demo, kiểm thử'),
-  ];
+  void _openFolder(BuildContext context, Member member) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => FolderScreen(service: service, member: member),
+      ),
+    );
+  }
 
   void _lockApp(BuildContext context) {
     Navigator.of(context).pushReplacement(
@@ -130,51 +133,60 @@ class HomeScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
 
-                  // ---------- Nút vào demo ----------
-                  FilledButton.icon(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => SecretNoteScreen(service: service),
-                      ),
-                    ),
-                    icon: const Icon(Icons.edit_note),
-                    label: const Text('Mở Ghi chú bí mật'),
-                  ),
-                  const SizedBox(height: 28),
-
-                  // ---------- Thành viên ----------
+                  // ---------- Thư mục ghi chú của từng người ----------
                   Text(
-                    'Thành viên nhóm',
+                    'Thư mục ghi chú',
                     style: theme.textTheme.titleMedium
                         ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Mỗi thành viên có một thư mục riêng, mã hoá bằng '
+                    '$biometricName.',
+                    style: theme.textTheme.bodyMedium
+                        ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                   const SizedBox(height: 12),
                   Card(
                     child: Column(
                       children: [
-                        for (var i = 0; i < _members.length; i++) ...[
+                        for (var i = 0; i < kMembers.length; i++) ...[
                           ListTile(
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 20,
-                              vertical: 6,
+                            contentPadding: const EdgeInsets.fromLTRB(
+                              20,
+                              6,
+                              16,
+                              6,
                             ),
                             leading: CircleAvatar(
                               backgroundColor: scheme.primaryContainer,
                               foregroundColor: scheme.onPrimaryContainer,
-                              child: Text(_members[i].$1.split(' ').last[0]),
+                              child: Text(kMembers[i].initial),
                             ),
                             title: Text(
-                              _members[i].$1,
+                              kMembers[i].name,
                               style: const TextStyle(
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
                             subtitle: Text(
-                              'MSSV ${_members[i].$2}\n${_members[i].$3}',
+                              'MSSV ${kMembers[i].mssv}\n${kMembers[i].role}',
                             ),
                             isThreeLine: true,
+                            onTap: () => _openFolder(context, kMembers[i]),
+                            trailing: FilledButton.tonalIcon(
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, 40),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                ),
+                              ),
+                              onPressed: () => _openFolder(context, kMembers[i]),
+                              icon: const Icon(Icons.folder_outlined),
+                              label: const Text('Mở'),
+                            ),
                           ),
-                          if (i < _members.length - 1)
+                          if (i < kMembers.length - 1)
                             const Divider(height: 1, indent: 20, endIndent: 20),
                         ],
                       ],

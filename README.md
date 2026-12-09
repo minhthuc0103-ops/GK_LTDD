@@ -13,7 +13,7 @@ xác thực **vân tay (Android)** và **Face ID (iPhone)** để bảo vệ d�
 |---|---|---|
 | Tô Minh Thức | 2380602201 | Lý thuyết, khoá ứng dụng `lock_screen.dart`, trang chủ, README, gộp PR |
 | Phan Thanh Trọng | 2380602351 | Cài đặt và cấu hình, `services/biometric_service.dart`, xử lý lỗi |
-| Phạm Thái Phong | 2380601685 | Giao diện `screens/secret_note_screen.dart`, demo, kiểm thử |
+| Phạm Thái Phong | 2380601685 | Giao diện `screens/folder_screen.dart`, demo, kiểm thử |
 
 ## Cấu trúc
 
@@ -26,7 +26,7 @@ lib/
 ├── screens/
 │   ├── lock_screen.dart           # Thức: khoá ứng dụng
 │   ├── home_screen.dart           # Thức: trang chủ
-│   └── secret_note_screen.dart    # Phong: ghi chú bí mật
+│   └── folder_screen.dart         # Thư mục ghi chú từng người (thêm/sửa/xoá)
 └── services/
     └── biometric_service.dart     # Trọng: bọc biometric_storage, xử lý lỗi
 test/
