@@ -74,6 +74,17 @@ class BiometricService {
     });
   }
 
+  /// Xoá storage chỉ mã hoá.
+  Future<BiometricResult<void>> deletePlain(String name) {
+    return _guard(() async {
+      final file = await BiometricStorage().getStorage(
+        name,
+        options: _plainOptions,
+      );
+      await file.delete();
+    });
+  }
+
   /// Kiểm tra máy có dùng được vân tay / Face ID không.
   Future<CanAuthenticateResponse> checkSupport() {
     return BiometricStorage().canAuthenticate();

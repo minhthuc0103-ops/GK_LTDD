@@ -5,7 +5,8 @@ import 'package:material_ui/material_ui.dart';
 class AppTheme {
   AppTheme._();
 
-  static const _seed = Color(0xFF3F51B5);
+  // Tông tím đậm / tím nhạt theo đề xuất giao diện.
+  static const _seed = Color(0xFF5E35B1);
 
   static ThemeData light() => _build(Brightness.light);
   static ThemeData dark() => _build(Brightness.dark);

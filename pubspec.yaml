@@ -1,5 +1,5 @@
 name: gk_ltdd
-description: "Biometric storage authentication - demo xác thực vân tay / Face ID với package biometric_storage."
+description: "Secret Note - Private Digital Vault: ghi chú, nhật ký, kho tệp riêng tư, khoá bằng PIN và sinh trắc học (biometric_storage)."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -36,6 +36,9 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   biometric_storage: ^5.0.1
+  cryptography: ^2.9.0
+  file_picker: ^11.0.3
+  path_provider: ^2.1.6
 
 dev_dependencies:
   flutter_test:

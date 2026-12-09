@@ -1,333 +1,213 @@
-import 'package:biometric_storage/biometric_storage.dart';
+// Kiểm thử giao diện: luồng Splash → tạo tài khoản → Dashboard, đăng nhập,
+// tạo ghi chú, tìm kiếm, nhật ký, kho, khoá ứng dụng.
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gk_ltdd/app_controller.dart';
 import 'package:gk_ltdd/main.dart';
-import 'package:gk_ltdd/services/biometric_service.dart';
+import 'package:gk_ltdd/security/crypto_service.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fake_biometric_service.dart';
 
-/// Màn hình có hiệu ứng lặp vô hạn nên không dùng pumpAndSettle được,
-/// thay vào đó cho thời gian chạy từng bước nhỏ.
+const pinA = '246810';
+
+/// Có hiệu ứng lặp vô hạn nên không dùng pumpAndSettle.
 Future<void> settle(WidgetTester tester, [int steps = 30]) async {
   for (var i = 0; i < steps; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
 }
 
-void main() {
-  testWidgets('Khoá ứng dụng: xác thực thành công thì vào trang chủ', (
-    tester,
-  ) async {
-    final service = FakeBiometricService();
-    await tester.pumpWidget(GkLtddApp(service: service));
-    await settle(tester);
-
-    expect(find.text('Trang chủ'), findsOneWidget);
-    // Lần đầu: đã ghi khoá mở app vào storage.
-    expect(service.store[BiometricService.appLockStorage], 'unlocked');
-  });
-
-  testWidgets('Khoá ứng dụng: bấm huỷ thì ở lại, bấm Mở khoá thử lại được', (
-    tester,
-  ) async {
-    final service = FakeBiometricService()..cancelNext = true;
-    await tester.pumpWidget(GkLtddApp(service: service));
-    await settle(tester, 5);
-
-    expect(find.text('Bạn đã huỷ xác thực.'), findsOneWidget);
-    expect(find.text('Trang chủ'), findsNothing);
-
-    await tester.tap(find.text('Mở khoá'));
-    await settle(tester);
-    expect(find.text('Trang chủ'), findsOneWidget);
-  });
-
-  testWidgets('Khoá ứng dụng: máy không hỗ trợ thì cho vào bằng nút', (
-    tester,
-  ) async {
-    final service = FakeBiometricService(
-      support: CanAuthenticateResponse.errorNoBiometricEnrolled,
+AppController newController() => AppController(
+      service: FakeBiometricService(),
+      crypto: CryptoService(pinIterations: 1000),
+      files: MemoryFileStore(),
+      gateway: FakeFileGateway(),
     );
-    await tester.pumpWidget(GkLtddApp(service: service));
+
+Future<void> pumpApp(WidgetTester tester, AppController c) async {
+  tester.view.physicalSize = const Size(1080, 2400);
+  tester.view.devicePixelRatio = 2.5;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(SecretNoteApp(controller: c));
+  await settle(tester, 25); // qua Splash
+}
+
+Future<void> typePin(WidgetTester tester, String pin) async {
+  for (final d in pin.split('')) {
+    await tester.tap(find.byKey(Key('pin_key_$d')));
+    await tester.pump();
+  }
+  await settle(tester, 10);
+}
+
+Future<void> tapTab(WidgetTester tester, String label) async {
+  await tester.tap(find.descendant(
+    of: find.byType(NavigationBar),
+    matching: find.text(label),
+  ));
+  await settle(tester, 5);
+}
+
+/// Tạo sẵn tài khoản rồi khoá lại, để app mở ra ở màn hình đăng nhập.
+Future<AppController> withAccount(String name) async {
+  final c = newController();
+  await c.createAccount(name, pinA, enableBiometric: true);
+  c.stopTimers();
+  c.lock();
+  return c;
+}
+
+void main() {
+  testWidgets('Lần đầu: Splash → tạo tài khoản → Dashboard', (tester) async {
+    final c = newController();
+    await pumpApp(tester, c);
+
+    expect(find.text('Chào mừng đến Secret Note'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('account_name')), 'Tô Minh Thức');
+    await tester.tap(find.text('Tiếp tục'));
     await settle(tester, 5);
 
-    expect(find.textContaining('chưa đăng ký vân tay'), findsOneWidget);
-    expect(find.text('Vào ứng dụng'), findsOneWidget);
+    expect(find.text('Đặt mã PIN 6 số'), findsOneWidget);
+    await typePin(tester, '111111');
+    expect(find.text('Mã PIN quá dễ đoán, hãy chọn mã khác'), findsOneWidget);
 
-    await tester.tap(find.text('Vào ứng dụng'));
-    await settle(tester);
-    expect(find.text('Trang chủ'), findsOneWidget);
-  });
+    await typePin(tester, pinA);
+    expect(find.text('Nhập lại mã PIN'), findsOneWidget);
+    await typePin(tester, pinA);
+    await settle(tester, 10);
 
-  testWidgets('Trang chủ: hiện tên app và 3 thành viên', (tester) async {
-    // Cửa sổ cao để danh sách thành viên (nằm dưới) được dựng ra.
-    tester.view.physicalSize = const Size(800, 2400);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-
-    await tester.pumpWidget(GkLtddApp(service: FakeBiometricService()));
-    await settle(tester);
-
-    expect(find.text('Biometric storage authentication'), findsWidgets);
     expect(find.text('Tô Minh Thức'), findsOneWidget);
-    expect(find.text('Phan Thanh Trọng'), findsOneWidget);
+    expect(find.text('Ghi chú mới'), findsOneWidget);
+    expect(c.isUnlocked, isTrue);
+  });
+
+  testWidgets('Đăng nhập: sai PIN báo lỗi, đúng PIN vào Dashboard', (
+    tester,
+  ) async {
+    final c = await withAccount('Phạm Thái Phong');
+    await pumpApp(tester, c);
+
+    expect(find.text('Xin chào, Phong'), findsOneWidget);
+    await typePin(tester, '000999');
+    expect(find.text('Sai mã PIN. Còn 4 lần thử.'), findsOneWidget);
+
+    await typePin(tester, pinA);
+    await settle(tester, 10);
     expect(find.text('Phạm Thái Phong'), findsOneWidget);
+    expect(c.isUnlocked, isTrue);
   });
 
-  testWidgets('Trang chủ: nút khoá quay lại màn hình khoá', (tester) async {
-    await tester.pumpWidget(GkLtddApp(service: FakeBiometricService()));
-    await settle(tester);
+  testWidgets('Đăng nhập bằng sinh trắc học', (tester) async {
+    final c = await withAccount('Phan Thanh Trọng');
+    await pumpApp(tester, c);
 
-    await tester.tap(find.byTooltip('Khoá ứng dụng'));
-    await settle(tester, 40);
-    // Khoá lại xong, xác thực tự chạy lại và vào được trang chủ lần nữa.
-    expect(find.text('Trang chủ'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('pin_biometric')));
+    await settle(tester, 15);
+    expect(find.text('Phan Thanh Trọng'), findsOneWidget);
+    expect(c.isUnlocked, isTrue);
   });
 
-  group('Người dùng (không giới hạn)', () {
-    Future<FakeBiometricService> home(WidgetTester tester) async {
-      tester.view.physicalSize = const Size(800, 3000);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.reset);
-      final service = FakeBiometricService();
-      await tester.pumpWidget(GkLtddApp(service: service));
-      await settle(tester);
-      return service;
-    }
+  testWidgets('Tạo ghi chú, tìm kiếm, khoá ứng dụng', (tester) async {
+    final c = await withAccount('Thức');
+    await pumpApp(tester, c);
+    await typePin(tester, pinA);
+    await settle(tester, 10);
 
-    Future<void> addPerson(WidgetTester tester, String name) async {
-      await tester.tap(find.text('Thêm người'));
-      await settle(tester, 5);
-      await tester.enterText(find.widgetWithText(TextField, 'Họ và tên'), name);
-      await tester.tap(find.text('Tạo'));
-      await settle(tester, 5);
-    }
+    await tester.tap(find.text('Ghi chú mới'));
+    await settle(tester, 10);
+    await tester.tap(find.byTooltip('Lưu'));
+    await settle(tester, 5);
+    expect(
+      find.text('Ghi chú đang trống, hãy nhập tiêu đề hoặc nội dung'),
+      findsOneWidget,
+    );
 
-    testWidgets('lúc đầu chưa có thư mục nào', (tester) async {
-      await home(tester);
-      expect(find.textContaining('Chưa có thư mục nào'), findsOneWidget);
-    });
+    await tester.enterText(find.byKey(const Key('note_title')), 'Đề cương');
+    await tester.enterText(
+        find.byKey(const Key('note_content')), 'Ôn chương biometric');
+    await tester.tap(find.text('Học tập'));
+    await tester.tap(find.byTooltip('Ghim'));
+    await tester.tap(find.byTooltip('Lưu'));
+    await settle(tester, 15);
 
-    testWidgets('thêm được nhiều người, lưu lại danh sách', (tester) async {
-      final service = await home(tester);
-      for (final n in ['Nguyễn An', 'Lê Bình', 'Trần Chi', 'Võ Dũng', 'Hồ Em']) {
-        await addPerson(tester, n);
-      }
-      expect(find.byTooltip('Mở thư mục'), findsNWidgets(5));
-      expect(find.text('Võ Dũng'), findsOneWidget);
-      expect(service.store[BiometricService.usersStorage], contains('Hồ Em'));
-    });
+    expect(find.text('Đã ghim'), findsWidgets);
+    expect(find.text('Đề cương'), findsOneWidget);
+    expect(c.data.activeNotes.single.categoryId, 'study');
 
-    testWidgets('không cho tên trống hoặc trùng', (tester) async {
-      await home(tester);
-      await addPerson(tester, 'Nguyễn An');
+    await tester.enterText(find.byKey(const Key('search_field')), 'biometric');
+    await settle(tester, 3);
+    expect(find.text('Kết quả tìm kiếm (1)'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('search_field')), 'không có');
+    await settle(tester, 3);
+    expect(find.text('Không tìm thấy ghi chú phù hợp.'), findsOneWidget);
 
-      await addPerson(tester, '   ');
-      expect(find.text('Hãy nhập tên'), findsOneWidget);
-      await tester.enterText(
-          find.widgetWithText(TextField, 'Họ và tên'), 'nguyễn an');
-      await tester.tap(find.text('Tạo'));
-      await settle(tester, 5);
-      expect(find.text('Tên này đã có thư mục'), findsOneWidget);
-    });
-
-    testWidgets('mỗi người một storage riêng, xoá người thì xoá thư mục', (
-      tester,
-    ) async {
-      final service = await home(tester);
-      await addPerson(tester, 'Nguyễn An');
-      await addPerson(tester, 'Lê Bình');
-
-      // Thêm ghi chú vào thư mục của An.
-      await tester.tap(find.byTooltip('Mở thư mục').first);
-      await settle(tester, 10);
-      expect(find.text('Thư mục của An'), findsOneWidget);
-      await tester.tap(find.textContaining('Mở khoá bằng'));
-      await settle(tester, 10);
-      await tester.tap(find.text('Thêm ghi chú'));
-      await settle(tester, 5);
-      await tester.enterText(find.widgetWithText(TextField, 'Tiêu đề'), 'Của An');
-      await tester.tap(find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.text('Lưu'),
-      ));
-      await settle(tester, 8);
-
-      final folders =
-          service.store.keys.where((k) => k.startsWith('folder_')).toList();
-      expect(folders, hasLength(1)); // chỉ thư mục của An có dữ liệu
-      final anFolder = folders.single;
-      expect(service.store[anFolder], contains('Của An'));
-
-      // Quay về trang chủ, xoá An.
-      await tester.pageBack();
-      await settle(tester, 10);
-      await tester.tap(find.byTooltip('Xoá người dùng').first);
-      await settle(tester, 5);
-      await tester.tap(find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.text('Xoá'),
-      ));
-      await settle(tester, 8);
-
-      expect(find.text('Nguyễn An'), findsNothing);
-      expect(find.text('Lê Bình'), findsOneWidget);
-      expect(service.store.containsKey(anFolder), isFalse);
-    });
-
-    testWidgets('huỷ quét khi xoá thì không xoá', (tester) async {
-      final service = await home(tester);
-      await addPerson(tester, 'Nguyễn An');
-      service.cancelNext = true;
-
-      await tester.tap(find.byTooltip('Xoá người dùng'));
-      await settle(tester, 5);
-      await tester.tap(find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.text('Xoá'),
-      ));
-      await settle(tester, 8);
-      expect(find.text('Nguyễn An'), findsOneWidget);
-    });
+    await tester.tap(find.byTooltip('Khoá ngay'));
+    await settle(tester, 15);
+    expect(find.text('Xin chào, Thức'), findsOneWidget);
+    expect(c.isUnlocked, isFalse);
   });
 
-  group('Thư mục ghi chú', () {
-    const key = 'folder_thuc';
+  testWidgets('Nhật ký: viết nhật ký có tâm trạng', (tester) async {
+    final c = await withAccount('Thức');
+    await pumpApp(tester, c);
+    await typePin(tester, pinA);
+    await settle(tester, 10);
 
-    Future<FakeBiometricService> openFolder(WidgetTester tester) async {
-      tester.view.physicalSize = const Size(800, 2400);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.reset);
+    await tapTab(tester, 'Nhật ký');
+    expect(find.textContaining('Chưa có nhật ký nào'), findsOneWidget);
 
-      final service = FakeBiometricService();
-      service.store[BiometricService.usersStorage] =
-          '[{"id":"thuc","name":"Tô Minh Thức"}]';
-      await tester.pumpWidget(GkLtddApp(service: service));
-      await settle(tester);
-      await tester.tap(find.byTooltip('Mở thư mục'));
-      await settle(tester, 10);
-      return service;
-    }
+    await tester.tap(find.text('Viết nhật ký'));
+    await settle(tester, 10);
+    await tester.tap(find.text('😄'));
+    await tester.enterText(
+        find.byKey(const Key('journal_content')), 'Hôm nay demo thành công');
+    await tester.tap(find.byTooltip('Lưu'));
+    await settle(tester, 15);
 
-    Future<void> unlock(WidgetTester tester) async {
-      await tester.tap(find.textContaining('Mở khoá bằng'));
-      await settle(tester, 10);
-    }
+    expect(find.text('Hôm nay demo thành công'), findsOneWidget);
+    expect(c.data.journals.single.mood, 4);
+  });
 
-    Future<void> addNote(WidgetTester tester, String title, String body) async {
-      await tester.tap(find.text('Thêm ghi chú'));
-      await settle(tester, 5);
-      await tester.enterText(find.widgetWithText(TextField, 'Tiêu đề'), title);
-      await tester.enterText(find.widgetWithText(TextField, 'Nội dung'), body);
-      await tester.tap(find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.text('Lưu'),
-      ));
-      await settle(tester, 8);
-    }
+  testWidgets('Kho riêng tư: phải xác thực lại mới mở', (tester) async {
+    final c = await withAccount('Thức');
+    await pumpApp(tester, c);
+    await typePin(tester, pinA);
+    await settle(tester, 10);
 
-    testWidgets('mở thư mục thì đang khoá, mở khoá được', (tester) async {
-      await openFolder(tester);
-      expect(find.text('Thư mục của Thức'), findsOneWidget);
-      expect(find.text('Đang khoá'), findsOneWidget);
+    await tapTab(tester, 'Kho riêng');
+    expect(find.text('Kho riêng tư đang được bảo vệ'), findsOneWidget);
 
-      await unlock(tester);
-      expect(find.text('Đã mở khoá'), findsOneWidget);
-      expect(find.text('Thêm ghi chú'), findsOneWidget);
-    });
+    await tester.tap(find.text('Xác thực để mở kho'));
+    await settle(tester, 15);
+    expect(find.textContaining('Kho trống'), findsOneWidget);
+    expect(find.text('Thêm tệp'), findsOneWidget);
 
-    testWidgets('thêm ghi chú: lưu mã hoá vào storage của Thức', (tester) async {
-      final service = await openFolder(tester);
-      await unlock(tester);
-      await addNote(tester, 'Mật khẩu wifi', 'abc123');
+    // Rời tab rồi quay lại thì kho đã khoá.
+    await tapTab(tester, 'Trang chủ');
+    await tapTab(tester, 'Kho riêng');
+    expect(find.text('Kho riêng tư đang được bảo vệ'), findsOneWidget);
+  });
 
-      expect(find.text('Mật khẩu wifi'), findsOneWidget);
-      expect(service.store[key], contains('Mật khẩu wifi'));
-      // Không đụng tới storage của người khác.
-      expect(service.store.containsKey('folder_trong'), isFalse);
-      expect(service.store.containsKey('folder_phong'), isFalse);
-    });
+  testWidgets('Cài đặt: có thùng rác, trung tâm bảo mật, giao diện', (
+    tester,
+  ) async {
+    final c = await withAccount('Thức');
+    await pumpApp(tester, c);
+    await typePin(tester, pinA);
+    await settle(tester, 10);
 
-    testWidgets('hộp thoại trống thì không cho lưu', (tester) async {
-      final service = await openFolder(tester);
-      await unlock(tester);
+    await tapTab(tester, 'Cài đặt');
+    expect(find.text('Trung tâm bảo mật'), findsOneWidget);
+    expect(find.text('Thùng rác'), findsOneWidget);
 
-      await tester.tap(find.text('Thêm ghi chú'));
-      await settle(tester, 5);
-      await tester.tap(find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.text('Lưu'),
-      ));
-      await settle(tester, 5);
+    await tester.tap(find.text('Tối'));
+    await settle(tester, 5);
+    expect(c.themeMode, ThemeMode.dark);
 
-      expect(find.text('Hãy nhập tiêu đề hoặc nội dung'), findsOneWidget);
-      expect(service.store.containsKey(key), isFalse);
-    });
-
-    testWidgets('sửa ghi chú', (tester) async {
-      final service = await openFolder(tester);
-      await unlock(tester);
-      await addNote(tester, 'Cũ', 'nội dung cũ');
-
-      await tester.tap(find.text('Cũ'));
-      await settle(tester, 5);
-      await tester.enterText(find.widgetWithText(TextField, 'Tiêu đề'), 'Mới');
-      await tester.tap(find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.text('Lưu'),
-      ));
-      await settle(tester, 8);
-
-      expect(find.text('Mới'), findsOneWidget);
-      expect(find.text('Cũ'), findsNothing);
-      expect(service.store[key], contains('Mới'));
-    });
-
-    testWidgets('xoá ghi chú phải xác nhận', (tester) async {
-      final service = await openFolder(tester);
-      await unlock(tester);
-      await addNote(tester, 'Sẽ xoá', 'x');
-
-      await tester.tap(find.byTooltip('Xoá ghi chú'));
-      await settle(tester, 5);
-      await tester.tap(find.text('Huỷ'));
-      await settle(tester, 5);
-      expect(find.text('Sẽ xoá'), findsOneWidget);
-
-      await tester.tap(find.byTooltip('Xoá ghi chú'));
-      await settle(tester, 5);
-      await tester.tap(find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.text('Xoá'),
-      ));
-      await settle(tester, 8);
-
-      expect(find.text('Sẽ xoá'), findsNothing);
-      expect(find.textContaining('Thư mục trống'), findsOneWidget);
-      expect(service.store[key], '[]');
-    });
-
-    testWidgets('khoá lại rồi mở lại thì ghi chú vẫn còn', (tester) async {
-      await openFolder(tester);
-      await unlock(tester);
-      await addNote(tester, 'Giữ lại', 'abc');
-
-      await tester.tap(find.byTooltip('Khoá lại'));
-      await settle(tester, 10);
-      expect(find.text('Đang khoá'), findsOneWidget);
-      expect(find.text('Giữ lại'), findsNothing);
-
-      await unlock(tester);
-      expect(find.text('Giữ lại'), findsOneWidget);
-    });
-
-    testWidgets('bấm huỷ lúc mở khoá thì vẫn khoá', (tester) async {
-      final service = await openFolder(tester);
-      service.cancelNext = true;
-      await unlock(tester);
-
-      expect(find.text('Đang khoá'), findsOneWidget);
-      expect(find.text('Bạn đã huỷ xác thực.'), findsOneWidget);
-    });
+    await tester.tap(find.text('Trung tâm bảo mật'));
+    await settle(tester, 10);
+    expect(find.text('Mức bảo mật'), findsOneWidget);
+    expect(find.text('AES-256-GCM'), findsOneWidget);
   });
 }

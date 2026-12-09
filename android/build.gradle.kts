@@ -28,6 +28,24 @@ subprojects {
         }
     }
 }
+// file_picker 11 bỏ plugin Kotlin khi chạy AGP 9 (trông vào "built-in Kotlin"),
+// nhưng project này đang tắt built-in Kotlin (android.builtInKotlin=false) nên
+// mã Kotlin của plugin không được biên dịch -> lỗi "cannot find symbol
+// FilePickerPlugin". Tự áp plugin Kotlin cho riêng file_picker.
+subprojects {
+    if (project.name == "file_picker") {
+        pluginManager.withPlugin("com.android.library") {
+            pluginManager.apply("org.jetbrains.kotlin.android")
+            // Java của plugin dịch ra JVM 17, cho Kotlin dịch ra JVM 17 luôn.
+            tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>()
+                .configureEach {
+                    compilerOptions.jvmTarget.set(
+                        org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17,
+                    )
+                }
+        }
+    }
+}
 subprojects {
     project.evaluationDependsOn(":app")
 }

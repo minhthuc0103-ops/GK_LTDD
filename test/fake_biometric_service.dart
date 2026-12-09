@@ -1,6 +1,9 @@
-// Service giả để test giao diện mà không cần cảm biến vân tay thật.
+// Bản giả để test: không cần cảm biến thật, không ghi xuống máy.
+
+import 'dart:typed_data';
 
 import 'package:biometric_storage/biometric_storage.dart';
+import 'package:gk_ltdd/data/file_store.dart';
 import 'package:gk_ltdd/services/biometric_service.dart';
 
 class FakeBiometricService extends BiometricService {
@@ -8,8 +11,11 @@ class FakeBiometricService extends BiometricService {
 
   CanAuthenticateResponse support;
 
-  /// Lần đọc/ghi/xoá kế tiếp sẽ báo "người dùng huỷ".
+  /// Lần quét sinh trắc học kế tiếp sẽ báo "người dùng huỷ".
   bool cancelNext = false;
+
+  /// Số lần đã hiện hộp thoại sinh trắc học (đọc / ghi storage có xác thực).
+  int prompts = 0;
 
   /// Dữ liệu giả, theo tên storage.
   final Map<String, String> store = {};
@@ -28,6 +34,7 @@ class FakeBiometricService extends BiometricService {
     String name = BiometricService.storageName,
     PromptInfo? promptInfo,
   }) async {
+    prompts++;
     return _canceled<String?>() ?? BiometricResult.ok(store[name]);
   }
 
@@ -37,12 +44,19 @@ class FakeBiometricService extends BiometricService {
     String name = BiometricService.storageName,
     PromptInfo? promptInfo,
   }) async {
+    prompts++;
     final canceled = _canceled<void>();
     if (canceled != null) return canceled;
-    if (content.trim().isEmpty) {
-      return const BiometricResult.fail('Nội dung trống, không có gì để lưu.');
-    }
     store[name] = content;
+    return const BiometricResult.ok();
+  }
+
+  @override
+  Future<BiometricResult<void>> delete({
+    String name = BiometricService.storageName,
+    PromptInfo? promptInfo,
+  }) async {
+    store.remove(name);
     return const BiometricResult.ok();
   }
 
@@ -57,13 +71,43 @@ class FakeBiometricService extends BiometricService {
   }
 
   @override
-  Future<BiometricResult<void>> delete({
-    String name = BiometricService.storageName,
-    PromptInfo? promptInfo,
-  }) async {
-    final canceled = _canceled<void>();
-    if (canceled != null) return canceled;
+  Future<BiometricResult<void>> deletePlain(String name) async {
     store.remove(name);
     return const BiometricResult.ok();
+  }
+}
+
+class MemoryFileStore implements FileStore {
+  final Map<String, Uint8List> files = {};
+
+  @override
+  Future<void> write(String name, List<int> bytes) async =>
+      files[name] = Uint8List.fromList(bytes);
+
+  @override
+  Future<Uint8List?> read(String name) async => files[name];
+
+  @override
+  Future<void> delete(String name) async => files.remove(name);
+}
+
+/// Chọn / xuất tệp giả: trả về tệp đặt sẵn, ghi lại tệp đã xuất.
+class FakeFileGateway extends FileGateway {
+  FakeFileGateway();
+
+  PickedFile? nextPick;
+  final Map<String, Uint8List> saved = {};
+
+  @override
+  Future<PickedFile?> pick({required bool imagesOnly}) async {
+    final f = nextPick;
+    nextPick = null;
+    return f;
+  }
+
+  @override
+  Future<String?> save(String fileName, Uint8List bytes) async {
+    saved[fileName] = bytes;
+    return '/fake/$fileName';
   }
 }

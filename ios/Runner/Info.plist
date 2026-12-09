@@ -3,13 +3,15 @@
 <plist version="1.0">
 <dict>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Ứng dụng dùng Face ID để bảo vệ ghi chú bí mật của bạn.</string>
+	<string>Secret Note dùng Face ID để đăng nhập và bảo vệ ghi chú, nhật ký, tệp riêng tư của bạn.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Secret Note cần quyền thư viện ảnh để bạn cất ảnh vào Kho riêng tư (ảnh được mã hoá).</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Biometric storage authentication</string>
+	<string>Secret Note</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -17,7 +19,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Biometric storage authentication</string>
+	<string>Secret Note</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

@@ -1,0 +1,116 @@
+// Tài khoản người dùng. Mỗi tài khoản có kho dữ liệu riêng, mã hoá bằng khoá
+// dữ liệu (DEK) riêng. DEK không bao giờ được lưu dạng thuần:
+//  - [wrappedKey]: DEK mã hoá bằng khoá suy ra từ mã PIN (PBKDF2 + [salt]).
+//  - storage "bio_<id>" của biometric_storage: DEK được Keystore / Keychain
+//    bảo vệ, chỉ đọc được sau khi quét sinh trắc học.
+
+import 'dart:convert';
+
+class Account {
+  const Account({
+    required this.id,
+    required this.name,
+    required this.salt,
+    required this.wrappedKey,
+    required this.iterations,
+    required this.createdAt,
+    this.biometricEnabled = false,
+    this.autoLockSeconds = 60,
+    this.lastLoginAt,
+    this.failedAttempts = 0,
+    this.lockedUntil,
+  });
+
+  final String id;
+  final String name;
+
+  /// Salt của PBKDF2 (base64).
+  final String salt;
+
+  /// DEK đã mã hoá bằng khoá từ PIN (base64).
+  final String wrappedKey;
+  final int iterations;
+  final DateTime createdAt;
+  final bool biometricEnabled;
+
+  /// -1: không tự khoá; 0: khoá ngay khi rời app; > 0: số giây.
+  final int autoLockSeconds;
+  final DateTime? lastLoginAt;
+  final int failedAttempts;
+  final DateTime? lockedUntil;
+
+  String get bioKeyStorage => 'bio_$id';
+  String get dataStorage => 'data_$id';
+
+  String get shortName => name.trim().split(RegExp(r'\s+')).last;
+  String get initial => shortName.isEmpty ? '?' : shortName[0].toUpperCase();
+
+  Account copyWith({
+    String? name,
+    String? salt,
+    String? wrappedKey,
+    int? iterations,
+    bool? biometricEnabled,
+    int? autoLockSeconds,
+    DateTime? lastLoginAt,
+    int? failedAttempts,
+    DateTime? lockedUntil,
+    bool clearLockedUntil = false,
+  }) =>
+      Account(
+        id: id,
+        name: name ?? this.name,
+        salt: salt ?? this.salt,
+        wrappedKey: wrappedKey ?? this.wrappedKey,
+        iterations: iterations ?? this.iterations,
+        createdAt: createdAt,
+        biometricEnabled: biometricEnabled ?? this.biometricEnabled,
+        autoLockSeconds: autoLockSeconds ?? this.autoLockSeconds,
+        lastLoginAt: lastLoginAt ?? this.lastLoginAt,
+        failedAttempts: failedAttempts ?? this.failedAttempts,
+        lockedUntil: clearLockedUntil ? null : (lockedUntil ?? this.lockedUntil),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'salt': salt,
+        'wrappedKey': wrappedKey,
+        'iterations': iterations,
+        'createdAt': createdAt.toIso8601String(),
+        'biometricEnabled': biometricEnabled,
+        'autoLockSeconds': autoLockSeconds,
+        'lastLoginAt': lastLoginAt?.toIso8601String(),
+        'failedAttempts': failedAttempts,
+        'lockedUntil': lockedUntil?.toIso8601String(),
+      };
+
+  factory Account.fromJson(Map<String, dynamic> j) => Account(
+        id: j['id'] as String,
+        name: j['name'] as String,
+        salt: j['salt'] as String,
+        wrappedKey: j['wrappedKey'] as String,
+        iterations: j['iterations'] as int,
+        createdAt: DateTime.parse(j['createdAt'] as String),
+        biometricEnabled: j['biometricEnabled'] as bool? ?? false,
+        autoLockSeconds: j['autoLockSeconds'] as int? ?? 60,
+        lastLoginAt: DateTime.tryParse(j['lastLoginAt'] as String? ?? ''),
+        failedAttempts: j['failedAttempts'] as int? ?? 0,
+        lockedUntil: DateTime.tryParse(j['lockedUntil'] as String? ?? ''),
+      );
+
+  static String encodeList(List<Account> list) =>
+      jsonEncode([for (final a in list) a.toJson()]);
+
+  static List<Account> decodeList(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return [];
+    try {
+      return [
+        for (final e in jsonDecode(raw) as List<dynamic>)
+          Account.fromJson(e as Map<String, dynamic>),
+      ];
+    } catch (_) {
+      return [];
+    }
+  }
+}

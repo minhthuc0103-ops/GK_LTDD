@@ -1,69 +1,92 @@
-# Biometric storage authentication
+# Secret Note – Private Digital Vault
 
-Bài tập giữa kỳ môn Lập trình di động – demo package **`biometric_storage`**:
-xác thực **vân tay (Android)** và **Face ID (iPhone)** để bảo vệ dữ liệu.
+> “Your Notes, Your Secrets.”
 
-- **Khoá ứng dụng:** mở app phải xác thực mới vào được trang chủ.
-- **Ghi chú bí mật:** ghi chú được mã hoá bằng khoá nằm trong phần cứng
-  (Android Keystore / iOS Keychain), chỉ đọc lại được sau khi xác thực.
+Bài tập môn Lập trình di động. Ứng dụng ghi chú riêng tư làm theo đề xuất
+*Secret Note*, viết bằng **Flutter** và dùng package **`biometric_storage`**
+(vân tay trên Android, Face ID trên iPhone).
+
+## Chức năng
+
+| Khu vực | Nội dung |
+|---|---|
+| Splash | Logo, tên, khẩu hiệu; kiểm tra đã có tài khoản chưa |
+| Tài khoản | Nhiều tài khoản trên một máy, mỗi người kho dữ liệu riêng. Tạo tài khoản: tên + mã PIN 6 số (nhập 2 lần) + tuỳ chọn sinh trắc học |
+| Lock Screen | Chọn tài khoản, nhập PIN hoặc quét vân tay / Face ID. Sai 5 lần khoá 30 giây |
+| Dashboard | Lời chào, thống kê, tìm kiếm nhanh, ghi chú đã ghim, ghi chú gần đây |
+| Note Editor | Tiêu đề, nội dung, danh mục, màu thẻ, ghim / bỏ ghim, chuyển vào thùng rác |
+| Categories | Cá nhân, Học tập, Công việc, Nhật ký, Ý tưởng; lọc ghi chú theo danh mục |
+| Private Journal | Nhật ký theo ngày, tâm trạng, xem theo dòng thời gian hoặc theo ngày |
+| Private Vault | Cất ảnh / tài liệu đã mã hoá; phải xác thực lại mới mở; xem ảnh, xem tệp văn bản, xuất tệp |
+| Trash | Khôi phục, xoá vĩnh viễn (có xác nhận), dọn sạch |
+| Security Center | Mức bảo mật, PIN, sinh trắc học, tự khoá, thông tin mã hoá, lần đăng nhập gần nhất |
+| Settings | Sinh trắc học bật/tắt, đổi PIN, thời gian tự khoá, giao diện sáng/tối, sao lưu & khôi phục, đổi tên / đổi / xoá tài khoản |
+
+Tự khoá: khi rời app hoặc hết thời gian không thao tác (ngay lập tức / 30 giây /
+1 phút / 5 phút / không tự khoá).
+
+## Bảo mật (mục 8 của đề xuất)
+
+- Mỗi tài khoản có một **khoá dữ liệu AES-256** ngẫu nhiên.
+- Ghi chú, nhật ký, danh sách tệp và từng tệp trong kho được mã hoá
+  **AES-256-GCM**, mỗi lần mã hoá dùng **nonce mới**; GCM phát hiện dữ liệu bị sửa.
+- Khoá dữ liệu không bao giờ lưu dạng thuần. Nó được bọc theo 2 cách:
+  - bằng khoá suy ra từ **mã PIN** (PBKDF2-HMAC-SHA256, salt riêng, 30.000 vòng);
+  - trong storage **`biometric_storage`** có bật xác thực (Android Keystore /
+    iOS Keychain), chỉ đọc được sau khi quét sinh trắc học.
+- Không lưu mã PIN. Sai PIN thì giải mã khoá thất bại (MAC sai).
+- Dữ liệu đã mã hoá được ghi vào storage `biometric_storage` ở chế độ
+  chỉ mã hoá (`authenticationRequired: false`), tệp kho ghi vào thư mục riêng của app.
+
+Khác với đề xuất gốc (Java/XML/SQLite): nhóm làm bằng Flutter để chạy được cả
+Android và iPhone; SQLite được thay bằng khối dữ liệu JSON đã mã hoá cho mỗi tài khoản.
 
 ## Thành viên
 
-| Thành viên | MSSV | Phụ trách |
-|---|---|---|
-| Tô Minh Thức | 2380602201 | Lý thuyết, khoá ứng dụng `lock_screen.dart`, trang chủ, README, gộp PR |
-| Phan Thanh Trọng | 2380602351 | Cài đặt và cấu hình, `services/biometric_service.dart`, xử lý lỗi |
-| Phạm Thái Phong | 2380601685 | Giao diện `screens/folder_screen.dart`, demo, kiểm thử |
+| Thành viên | MSSV |
+|---|---|
+| Tô Minh Thức | 2380602201 |
+| Phan Thanh Trọng | 2380602351 |
+| Phạm Thái Phong | 2380601685 |
 
 ## Cấu trúc
 
 ```
 lib/
-├── main.dart                      # Khởi động app, theme sáng/tối
-├── app_info.dart                  # Tên app, tên cách xác thực theo nền tảng
-├── theme/app_theme.dart           # Theme dùng chung
-├── widgets/common_widgets.dart    # Nền gradient, biểu tượng có sóng, thanh trạng thái
-├── screens/
-│   ├── lock_screen.dart           # Thức: khoá ứng dụng
-│   ├── home_screen.dart           # Thức: trang chủ
-│   └── folder_screen.dart         # Thư mục ghi chú từng người (thêm/sửa/xoá)
-└── services/
-    └── biometric_service.dart     # Trọng: bọc biometric_storage, xử lý lỗi
+├── main.dart                     # Khởi động app, theme, tự khoá → về màn hình đăng nhập
+├── app_controller.dart           # SecurityManager: tài khoản, phiên, tự khoá, thao tác dữ liệu
+├── app_info.dart                 # Tên app, khẩu hiệu, Face ID / vân tay theo nền tảng
+├── security/crypto_service.dart  # AES-256-GCM, PBKDF2
+├── services/biometric_service.dart # Bọc biometric_storage, câu lỗi tiếng Việt
+├── data/
+│   ├── account_repository.dart   # Lưu tài khoản, bọc / mở khoá dữ liệu, đọc / ghi dữ liệu mã hoá
+│   └── file_store.dart           # Lưu tệp kho đã mã hoá, chọn / xuất tệp
+├── models/                       # Account, Note, NoteCategory, JournalEntry, VaultFile, VaultData
+├── screens/                      # 10 màn hình theo đề xuất + tạo tài khoản, đổi PIN
+├── theme/app_theme.dart          # Tông tím
+└── widgets/                      # PinPad, NoteCard, logo, avatar, hộp thoại dùng chung
 test/
-├── fake_biometric_service.dart    # Service giả để test không cần cảm biến
-└── widget_test.dart
+├── security_test.dart            # Mã hoá, đăng nhập, sai PIN, huỷ quét, dữ liệu lỗi, tự khoá...
+└── widget_test.dart              # Luồng giao diện chính
 ```
-
-Cả 3 màn hình đều gọi qua `BiometricService`, không gọi trực tiếp `biometric_storage`.
 
 ## Cấu hình đã làm sẵn
 
-- **Android:** `minSdk` mặc định của Flutter là 24 (biometric_storage cần ≥ 23), quyền `USE_BIOMETRIC`,
-  `MainActivity` kế thừa `FlutterFragmentActivity`, theme `Theme.AppCompat`,
-  `compileSdk 36` ép cho plugin ở `android/build.gradle.kts`.
-- **iOS:** `NSFaceIDUsageDescription` trong `Info.plist`. Build qua Codemagic (`codemagic.yaml`).
-- **Chỉ dùng `material_ui`:** mọi file import `package:material_ui/material_ui.dart`,
-  không dùng `flutter/material.dart` (trộn hai thư viện sẽ lỗi `No MaterialLocalizations`).
+- **Android:** `MainActivity` kế thừa `FlutterFragmentActivity`, quyền `USE_BIOMETRIC`,
+  theme AppCompat. Trong `android/build.gradle.kts`: ép `compileSdk 36` cho
+  `biometric_storage`, và áp plugin Kotlin cho `file_picker` (project tắt
+  built-in Kotlin của AGP 9).
+- **iOS:** `NSFaceIDUsageDescription`, `NSPhotoLibraryUsageDescription`. Build qua Codemagic.
+- **Chỉ dùng `material_ui`**, không dùng `flutter/material.dart`.
 
-## Chạy
+## Chạy và kiểm tra
 
 ```bash
 flutter pub get
 flutter run
-```
-
-Nên chạy trên **máy thật** đã đăng ký vân tay. Nếu dùng máy ảo Android:
-Settings → Security → thêm vân tay, sau đó trong Extended controls → Fingerprint → *Touch sensor*.
-
-Kiểm tra:
-
-```bash
 flutter analyze
 flutter test
 ```
 
-## Quy trình Git
-
-1. `git checkout -b <ten-nhanh>`
-2. Commit, sau đó `git push -u origin <ten-nhanh>`
-3. Tạo Pull Request vào `main` để duyệt và gộp.
+Máy ảo Android: Settings → Security → thêm vân tay; khi app hỏi quét thì vào
+Extended controls → Fingerprint → *Touch sensor*.

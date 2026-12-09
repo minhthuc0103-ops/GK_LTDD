@@ -158,3 +158,90 @@ class StatusPill extends StatelessWidget {
     );
   }
 }
+
+/// Logo Secret Note: ổ khoá trên nền tím chuyển màu, góc bo tròn.
+class AppLogo extends StatelessWidget {
+  const AppLogo({super.key, this.size = 96});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(size * 0.3),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF7E57C2), Color(0xFF311B92)],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF4527A0).withValues(alpha: 0.35),
+            blurRadius: size * 0.3,
+            offset: Offset(0, size * 0.1),
+          ),
+        ],
+      ),
+      child: Icon(Icons.lock_rounded, size: size * 0.5, color: Colors.white),
+    );
+  }
+}
+
+/// Avatar tròn chữ cái đầu, màu riêng theo id tài khoản.
+class AccountAvatar extends StatelessWidget {
+  const AccountAvatar({
+    super.key,
+    required this.id,
+    required this.initial,
+    this.radius = 24,
+    this.selected = false,
+  });
+
+  final String id;
+  final String initial;
+  final double radius;
+  final bool selected;
+
+  static const _colors = [
+    Color(0xFF7E57C2),
+    Color(0xFF26A69A),
+    Color(0xFFEF6C00),
+    Color(0xFF42A5F5),
+    Color(0xFFEC407A),
+    Color(0xFF7CB342),
+    Color(0xFF5C6BC0),
+    Color(0xFF8D6E63),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final color = _colors[id.hashCode.abs() % _colors.length];
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: selected
+              ? Theme.of(context).colorScheme.primary
+              : Colors.transparent,
+          width: 3,
+        ),
+      ),
+      child: CircleAvatar(
+        radius: radius,
+        backgroundColor: color,
+        foregroundColor: Colors.white,
+        child: Text(
+          initial,
+          style: TextStyle(
+            fontSize: radius * 0.8,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+  }
+}
