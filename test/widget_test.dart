@@ -249,4 +249,47 @@ void main() {
     expect(find.text('Mức bảo mật'), findsOneWidget);
     expect(find.text('AES-256-GCM'), findsOneWidget);
   });
+
+  Future<void> deleteCurrentAccount(WidgetTester tester) async {
+    await tapTab(tester, 'Cài đặt');
+    await tester.scrollUntilVisible(find.text('Xoá tài khoản'), 200);
+    await tester.tap(find.text('Xoá tài khoản'));
+    await settle(tester, 10);
+    await tester.tap(find.text('Tiếp tục'));
+    await settle(tester, 10);
+    await tester.enterText(find.byKey(const Key('ask_password')), 'sai-roi');
+    await tester.tap(find.byKey(const Key('ask_password_ok')));
+    await settle(tester, 10);
+    expect(find.text('Mật khẩu không đúng'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('ask_password')), pinA);
+    await tester.tap(find.byKey(const Key('ask_password_ok')));
+    await settle(tester, 20);
+  }
+
+  testWidgets('Xoá tài khoản: về màn đăng nhập, không bị màn hình đen', (
+    tester,
+  ) async {
+    final c = await withAccount('Thức', 'thuc');
+    expect(await c.createAccount('Trọng', 'trong', pinA), isNull);
+    c.stopTimers();
+    c.lock();
+    await pumpApp(tester, c);
+    await typePin(tester, pinA); // vào tài khoản Trọng
+    await settle(tester, 10);
+
+    await deleteCurrentAccount(tester);
+    expect(c.accounts.map((a) => a.username), ['thuc']);
+    expect(find.byKey(const Key('login_password')), findsOneWidget);
+  });
+
+  testWidgets('Xoá tài khoản cuối cùng thì về màn Đăng ký', (tester) async {
+    final c = await withAccount('Thức', 'thuc');
+    await pumpApp(tester, c);
+    await typePin(tester, pinA);
+    await settle(tester, 10);
+
+    await deleteCurrentAccount(tester);
+    expect(c.accounts, isEmpty);
+    expect(find.text('Chào mừng đến Secret Note'), findsOneWidget);
+  });
 }

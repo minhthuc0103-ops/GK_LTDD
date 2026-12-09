@@ -89,12 +89,21 @@ class SettingsScreen extends StatelessWidget {
       destructive: true,
     );
     if (!ok || !context.mounted) return;
-    await askPassword(
+    // Chỉ kiểm tra mật khẩu trong hộp thoại; đóng hộp thoại xong mới xoá.
+    // (Xoá xong app tự khoá và thay toàn bộ màn hình, nếu hộp thoại còn mở
+    // thì lệnh đóng hộp thoại sẽ đóng nhầm màn hình mới -> màn hình đen.)
+    final pw = await askPassword(
       context,
       title: 'Nhập mật khẩu để xoá tài khoản',
-      verify: (p) => c.deleteAccount(p),
+      verify: (p) async =>
+          await c.verifyPassword(p) ? null : 'Mật khẩu không đúng',
     );
-    // Xoá xong controller tự khoá và đưa về màn hình đăng nhập.
+    if (pw == null || !context.mounted) return;
+    final err = await c.deleteAccount(pw);
+    if (err != null && context.mounted) {
+      showMessage(context, err, kind: MessageKind.error);
+    }
+    // Thành công thì controller tự khoá và đưa về màn hình đăng nhập / đăng ký.
   }
 
   @override

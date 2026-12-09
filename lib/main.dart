@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_controller.dart';
 import 'app_info.dart';
+import 'screens/create_account_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/splash_screen.dart';
 import 'theme/app_theme.dart';
@@ -29,9 +30,14 @@ class _SecretNoteAppState extends State<SecretNoteApp> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(_c);
-    // Phiên bị khoá (tự khoá / bấm khoá) thì quay về màn hình đăng nhập.
+    // Phiên bị khoá (tự khoá / bấm khoá) thì quay về màn hình đăng nhập;
+    // không còn tài khoản nào (vừa xoá tài khoản cuối) thì về màn Đăng ký.
     _c.onLocked = () => _navigatorKey.currentState?.pushAndRemoveUntil(
-          MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
+          MaterialPageRoute<void>(
+            builder: (_) => _c.accounts.isEmpty
+                ? const CreateAccountScreen(firstRun: true)
+                : const LoginScreen(),
+          ),
           (_) => false,
         );
   }
