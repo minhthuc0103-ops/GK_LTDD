@@ -8,7 +8,7 @@ import '../app_info.dart';
 import '../models/member.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/ui_helpers.dart';
-import 'change_pin_screen.dart';
+import 'change_password_screen.dart';
 import 'security_center_screen.dart';
 import 'trash_screen.dart';
 
@@ -62,19 +62,19 @@ class SettingsScreen extends StatelessWidget {
     final file = await c.pickFile(imagesOnly: false);
     if (file == null || !context.mounted) return;
     String? restoreError;
-    final pin = await askPin(
+    final pw = await askPassword(
       context,
-      title: 'Nhập mã PIN của tài khoản đã tạo bản sao lưu',
+      title: 'Nhập mật khẩu của tài khoản đã tạo bản sao lưu',
       verify: (p) async {
         restoreError = await c.restoreBackup(file.bytes, p);
-        // Sai PIN thì cho nhập lại; lỗi khác thì đóng hộp thoại và báo.
-        if (restoreError != null && restoreError!.startsWith('Sai mã PIN')) {
+        // Sai mật khẩu thì cho nhập lại; lỗi khác thì đóng hộp thoại và báo.
+        if (restoreError != null && restoreError!.startsWith('Sai mật khẩu')) {
           return restoreError;
         }
         return null;
       },
     );
-    if (pin == null || !context.mounted) return;
+    if (pw == null || !context.mounted) return;
     showResult(context, restoreError, 'Đã khôi phục ghi chú và nhật ký');
   }
 
@@ -83,15 +83,16 @@ class SettingsScreen extends StatelessWidget {
     final ok = await confirmDialog(
       context,
       title: 'Xoá tài khoản ${c.current?.shortName}?',
-      message: 'Toàn bộ ghi chú, nhật ký và tệp trong kho của tài khoản này '
+      message:
+          'Toàn bộ ghi chú, nhật ký và tệp trong kho của tài khoản này '
           'sẽ bị xoá vĩnh viễn. Không thể hoàn tác.',
       confirmText: 'Tiếp tục',
       destructive: true,
     );
     if (!ok || !context.mounted) return;
-    await askPin(
+    await askPassword(
       context,
-      title: 'Nhập mã PIN để xoá tài khoản',
+      title: 'Nhập mật khẩu để xoá tài khoản',
       verify: (p) => c.deleteAccount(p),
     );
     // Xoá xong controller tự khoá và đưa về màn hình đăng nhập.
@@ -123,9 +124,11 @@ class SettingsScreen extends StatelessWidget {
                   a.name,
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
-                subtitle: Text('${c.data.activeNotes.length} ghi chú · '
-                    '${c.data.journals.length} nhật ký · '
-                    '${c.data.files.length} tệp'),
+                subtitle: Text(
+                  '@${a.username} · ${c.data.activeNotes.length} ghi chú · '
+                  '${c.data.journals.length} nhật ký · '
+                  '${c.data.files.length} tệp',
+                ),
                 trailing: IconButton(
                   tooltip: 'Đổi tên',
                   icon: const Icon(Icons.edit_outlined),
@@ -150,15 +153,16 @@ class SettingsScreen extends StatelessWidget {
                     title: Text('Đăng nhập bằng $biometricName'),
                     value: a.biometricEnabled,
                     onChanged: c.biometricAvailable || a.biometricEnabled
-                        ? (v) => SecurityCenterScreen.toggleBiometric(context, v)
+                        ? (v) =>
+                              SecurityCenterScreen.toggleBiometric(context, v)
                         : null,
                   ),
                   const Divider(height: 1),
                   ListTile(
-                    leading: const Icon(Icons.pin_outlined),
-                    title: const Text('Đổi mã PIN'),
+                    leading: const Icon(Icons.password),
+                    title: const Text('Đổi mật khẩu'),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: () => _push(context, const ChangePinScreen()),
+                    onTap: () => _push(context, const ChangePasswordScreen()),
                   ),
                   const Divider(height: 1),
                   ListTile(
@@ -239,8 +243,10 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   const Divider(height: 1),
                   ListTile(
-                    leading: Icon(Icons.person_remove_outlined,
-                        color: scheme.error),
+                    leading: Icon(
+                      Icons.person_remove_outlined,
+                      color: scheme.error,
+                    ),
                     title: Text(
                       'Xoá tài khoản',
                       style: TextStyle(color: scheme.error),
@@ -261,8 +267,9 @@ class SettingsScreen extends StatelessWidget {
                     const SizedBox(height: 12),
                     Text(
                       kAppName,
-                      style: theme.textTheme.titleLarge
-                          ?.copyWith(fontWeight: FontWeight.w800),
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                     Text(
                       '“$kSlogan”',

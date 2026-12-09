@@ -1,6 +1,6 @@
 // Màn hình 7 - Private Vault: lưu ảnh và tài liệu cá nhân. Mỗi tệp được mã
 // hoá AES-256-GCM trước khi ghi vào thư mục riêng của app. Kho chỉ hiện nội
-// dung sau khi xác thực lại (sinh trắc học hoặc PIN), rời tab thì khoá lại.
+// dung sau khi xác thực lại (sinh trắc học hoặc mật khẩu), rời tab thì khoá lại.
 
 import 'dart:convert';
 import 'dart:typed_data';
@@ -45,13 +45,13 @@ class _VaultScreenState extends State<VaultScreen> {
       if (!ok && mounted) showMessage(context, err);
     }
     if (!ok && mounted) {
-      // Không có / huỷ sinh trắc học thì xác thực bằng PIN.
-      final pin = await askPin(
+      // Không có / huỷ sinh trắc học thì xác thực bằng mật khẩu.
+      final pw = await askPassword(
         context,
-        title: 'Nhập mã PIN để mở Kho riêng tư',
-        verify: (p) async => await c.verifyPin(p) ? null : 'Sai mã PIN',
+        title: 'Nhập mật khẩu để mở Kho riêng tư',
+        verify: (p) async => await c.verifyPassword(p) ? null : 'Sai mật khẩu',
       );
-      ok = pin != null;
+      ok = pw != null;
     }
     if (!mounted) return;
     setState(() {
@@ -94,9 +94,9 @@ class _VaultScreenState extends State<VaultScreen> {
   }
 
   void _view(VaultFile f) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => VaultFileScreen(file: f)),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => VaultFileScreen(file: f)));
   }
 
   @override
@@ -142,8 +142,9 @@ class _VaultScreenState extends State<VaultScreen> {
                       const SizedBox(height: 20),
                       Text(
                         'Kho riêng tư đang được bảo vệ',
-                        style: theme.textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                       const SizedBox(height: 8),
                       Text(
@@ -169,7 +170,8 @@ class _VaultScreenState extends State<VaultScreen> {
                         ? const Center(
                             child: EmptyState(
                               icon: Icons.folder_open,
-                              message: 'Kho trống.\n'
+                              message:
+                                  'Kho trống.\n'
                                   'Bấm "Thêm tệp" để cất ảnh hoặc tài liệu.',
                             ),
                           )
@@ -177,11 +179,11 @@ class _VaultScreenState extends State<VaultScreen> {
                             padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
                             gridDelegate:
                                 const SliverGridDelegateWithMaxCrossAxisExtent(
-                              maxCrossAxisExtent: 180,
-                              mainAxisSpacing: 12,
-                              crossAxisSpacing: 12,
-                              childAspectRatio: 0.85,
-                            ),
+                                  maxCrossAxisExtent: 180,
+                                  mainAxisSpacing: 12,
+                                  crossAxisSpacing: 12,
+                                  childAspectRatio: 0.85,
+                                ),
                             itemCount: files.length,
                             itemBuilder: (_, i) => _FileTile(
                               file: files[i],
@@ -218,12 +220,18 @@ class _FileTile extends StatelessWidget {
                   ? FutureBuilder<Uint8List?>(
                       future: c.readFile(file),
                       builder: (_, snap) => snap.data == null
-                          ? Icon(Icons.image_outlined,
-                              size: 40, color: scheme.primary)
+                          ? Icon(
+                              Icons.image_outlined,
+                              size: 40,
+                              color: scheme.primary,
+                            )
                           : Image.memory(snap.data!, fit: BoxFit.cover),
                     )
-                  : Icon(Icons.description_outlined,
-                      size: 48, color: scheme.primary),
+                  : Icon(
+                      Icons.description_outlined,
+                      size: 48,
+                      color: scheme.primary,
+                    ),
             ),
             Padding(
               padding: const EdgeInsets.all(10),
@@ -264,7 +272,8 @@ class VaultFileScreen extends StatefulWidget {
 }
 
 class _VaultFileScreenState extends State<VaultFileScreen> {
-  late final Future<Uint8List?> _bytes = AppScope.read(context).readFile(widget.file);
+  late final Future<Uint8List?> _bytes = AppScope.read(context)
+      .readFile(widget.file);
 
   Future<void> _delete() async {
     final ok = await confirmDialog(
@@ -340,8 +349,11 @@ class _VaultFileScreenState extends State<VaultFileScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.description_outlined,
-                        size: 72, color: scheme.primary),
+                    Icon(
+                      Icons.description_outlined,
+                      size: 72,
+                      color: scheme.primary,
+                    ),
                     const SizedBox(height: 16),
                     Text(f.fileName, textAlign: TextAlign.center),
                     const SizedBox(height: 4),

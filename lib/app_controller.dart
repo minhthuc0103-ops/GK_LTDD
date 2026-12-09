@@ -16,7 +16,7 @@ import 'models/vault_data.dart';
 import 'security/crypto_service.dart';
 import 'services/biometric_service.dart';
 
-/// Kết quả đăng nhập bằng PIN.
+/// Kết quả đăng nhập bằng mật khẩu.
 class LoginResult {
   const LoginResult.ok() : error = null, lockedFor = null;
   const LoginResult.fail(this.error, {this.lockedFor});
@@ -35,10 +35,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     CryptoService? crypto,
     FileStore? files,
     FileGateway? gateway,
-  })  : service = service ?? BiometricService(),
-        crypto = crypto ?? CryptoService(),
-        files = files ?? DiskFileStore(),
-        gateway = gateway ?? const FileGateway() {
+  }) : service = service ?? BiometricService(),
+       crypto = crypto ?? CryptoService(),
+       files = files ?? DiskFileStore(),
+       gateway = gateway ?? const FileGateway() {
     repo = AccountRepository(this.service, this.crypto);
   }
 
@@ -48,7 +48,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   final FileGateway gateway;
   late final AccountRepository repo;
 
-  /// Số lần nhập sai PIN liên tiếp thì bị khoá tạm.
+  /// Số lần nhập sai mật khẩu liên tiếp thì bị khoá tạm.
   static const maxAttempts = 5;
   static const lockoutDuration = Duration(seconds: 30);
 
@@ -115,9 +115,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> _saveSettings() => repo.saveSettings({
-        'themeMode': themeMode.name,
-        'lastAccountId': lastAccountId,
-      });
+    'themeMode': themeMode.name,
+    'lastAccountId': lastAccountId,
+  });
 
   Future<void> setThemeMode(ThemeMode mode) async {
     themeMode = mode;
@@ -141,18 +141,57 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return null;
   }
 
-  /// Tạo tài khoản mới rồi đăng nhập luôn. Trả về câu báo lỗi nếu có.
+  static const minPasswordLength = 6;
+
+  /// Kiểm tra tên đăng nhập; trả về câu lỗi hoặc null.
+  String? validateUsername(String username, {String? exceptId}) {
+    final u = username.trim();
+    if (u.isEmpty) return 'Hãy nhập tên đăng nhập';
+    if (!RegExp(r'^[a-zA-Z0-9_.]{3,30}$').hasMatch(u)) {
+      return 'Tên đăng nhập 3–30 ký tự, chỉ gồm chữ không dấu, số, "_" và "."';
+    }
+    if (accounts.any(
+      (a) => a.id != exceptId && a.username.toLowerCase() == u.toLowerCase(),
+    )) {
+      return 'Tên đăng nhập này đã có người dùng';
+    }
+    return null;
+  }
+
+  /// Kiểm tra mật khẩu mới; trả về câu lỗi hoặc null.
+  static String? validatePassword(String password) {
+    if (password.length < minPasswordLength) {
+      return 'Mật khẩu phải có ít nhất $minPasswordLength ký tự';
+    }
+    if (password.trim().isEmpty) {
+      return 'Mật khẩu không được chỉ có khoảng trắng';
+    }
+    return null;
+  }
+
+  /// Tìm tài khoản theo tên đăng nhập (không phân biệt hoa thường).
+  Account? findAccount(String username) {
+    final u = username.trim().toLowerCase();
+    for (final a in accounts) {
+      if (a.username.toLowerCase() == u) return a;
+    }
+    return null;
+  }
+
+  /// Đăng ký tài khoản mới rồi đăng nhập luôn. Trả về câu báo lỗi nếu có.
   Future<String?> createAccount(
     String name,
-    String pin, {
+    String username,
+    String password, {
     bool enableBiometric = false,
   }) async {
     final clean = name.trim().replaceAll(RegExp(r'\s+'), ' ');
-    if (clean.isEmpty) return 'Hãy nhập tên tài khoản';
-    if (accounts.any((a) => a.name.toLowerCase() == clean.toLowerCase())) {
-      return 'Tên tài khoản này đã có';
-    }
-    final created = await repo.create(clean, pin);
+    if (clean.isEmpty) return 'Hãy nhập họ tên';
+    final userErr = validateUsername(username);
+    if (userErr != null) return userErr;
+    final passErr = validatePassword(password);
+    if (passErr != null) return passErr;
+    final created = await repo.create(clean, username.trim(), password);
     var account = created.account;
     final err = await repo.saveAll([...accounts, account]);
     if (err != null) return err;
@@ -197,7 +236,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return left.isNegative ? null : left;
   }
 
-  Future<LoginResult> loginWithPin(Account a, String pin) async {
+  Future<LoginResult> loginWithPassword(Account a, String password) async {
     a = accounts.firstWhere((x) => x.id == a.id, orElse: () => a);
     final locked = lockRemaining(a);
     if (locked != null) {
@@ -206,7 +245,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         lockedFor: locked,
       );
     }
-    final key = await repo.unwrapWithPin(a, pin);
+    final key = await repo.unwrapWithPassword(a, password);
     if (key == null) {
       final fails = a.failedAttempts + 1;
       final lock = fails % maxAttempts == 0;
@@ -218,12 +257,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       );
       if (lock) {
         return const LoginResult.fail(
-          'Sai mã PIN $maxAttempts lần. Tạm khoá 30 giây.',
+          'Sai mật khẩu $maxAttempts lần. Tạm khoá 30 giây.',
           lockedFor: lockoutDuration,
         );
       }
       final left = maxAttempts - fails % maxAttempts;
-      return LoginResult.fail('Sai mã PIN. Còn $left lần thử.');
+      return LoginResult.fail('Sai mật khẩu. Còn $left lần thử.');
     }
     final err = await _openSession(a, key);
     return err == null ? const LoginResult.ok() : LoginResult.fail(err);
@@ -235,6 +274,32 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (!r.isOk) return r.error;
     return _openSession(a, r.data!);
   }
+
+  /// Quên mật khẩu: dữ liệu mã hoá bằng mật khẩu nên chỉ đặt lại được nếu
+  /// tài khoản đã bật sinh trắc học (khoá dữ liệu còn một bản trong
+  /// Keystore / Keychain). Thành công thì đăng nhập luôn.
+  Future<String?> resetPasswordWithBiometric(
+    Account a,
+    String newPassword,
+  ) async {
+    final passErr = validatePassword(newPassword);
+    if (passErr != null) return passErr;
+    a = accounts.firstWhere((x) => x.id == a.id, orElse: () => a);
+    if (!a.biometricEnabled) {
+      return 'Tài khoản chưa bật $_bioLabel nên không thể đặt lại mật khẩu.';
+    }
+    final r = await repo.unwrapWithBiometric(
+      a,
+      title: 'Xác thực để đặt lại mật khẩu',
+    );
+    if (!r.isOk) return r.error;
+    final updated = await repo.rewrap(a, r.data!, newPassword);
+    final err = await _replaceAccount(updated);
+    if (err != null) return err;
+    return _openSession(updated, r.data!);
+  }
+
+  String get _bioLabel => 'đăng nhập sinh trắc học';
 
   /// Khoá phiên: xoá khoá và dữ liệu đã giải mã khỏi bộ nhớ.
   void lock() {
@@ -248,10 +313,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Xác nhận lại danh tính (mở Kho riêng tư, xoá tài khoản...).
-  Future<bool> verifyPin(String pin) async {
+  Future<bool> verifyPassword(String password) async {
     final a = _current;
     if (a == null) return false;
-    return await repo.unwrapWithPin(a, pin) != null;
+    return await repo.unwrapWithPassword(a, password) != null;
   }
 
   Future<String?> verifyBiometric() async {
@@ -263,12 +328,17 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return r.error;
   }
 
-  Future<String?> changePin(String oldPin, String newPin) async {
+  Future<String?> changePassword(String oldPassword, String newPassword) async {
     final a = _current;
     final key = _key;
     if (a == null || key == null) return 'Chưa đăng nhập';
-    if (!await verifyPin(oldPin)) return 'Mã PIN hiện tại không đúng';
-    return _replaceAccount(await repo.rewrap(a, key, newPin));
+    if (!await verifyPassword(oldPassword)) {
+      return 'Mật khẩu hiện tại không đúng';
+    }
+    if (oldPassword == newPassword) return 'Mật khẩu mới phải khác mật khẩu cũ';
+    final passErr = validatePassword(newPassword);
+    if (passErr != null) return passErr;
+    return _replaceAccount(await repo.rewrap(a, key, newPassword));
   }
 
   Future<String?> setBiometric(bool enabled) async {
@@ -298,19 +368,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (a == null) return 'Chưa đăng nhập';
     final clean = name.trim().replaceAll(RegExp(r'\s+'), ' ');
     if (clean.isEmpty) return 'Hãy nhập tên';
-    if (accounts.any(
-      (x) => x.id != a.id && x.name.toLowerCase() == clean.toLowerCase(),
-    )) {
-      return 'Tên tài khoản này đã có';
-    }
     return _replaceAccount(a.copyWith(name: clean));
   }
 
-  /// Xoá tài khoản đang đăng nhập (phải nhập đúng PIN).
-  Future<String?> deleteAccount(String pin) async {
+  /// Xoá tài khoản đang đăng nhập (phải nhập đúng mật khẩu).
+  Future<String?> deleteAccount(String password) async {
     final a = _current;
     if (a == null) return 'Chưa đăng nhập';
-    if (!await verifyPin(pin)) return 'Mã PIN không đúng';
+    if (!await verifyPassword(password)) return 'Mật khẩu không đúng';
     for (final f in _data.files) {
       await files.delete(f.storedName);
     }
@@ -375,32 +440,34 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         ),
       );
 
-  Future<String?> togglePin(String id) => _updateNote(
-        id,
-        (n) => n.copyWith(isPinned: !n.isPinned),
-      );
+  Future<String?> togglePin(String id) =>
+      _updateNote(id, (n) => n.copyWith(isPinned: !n.isPinned));
 
   Future<String?> moveToTrash(String id) => _updateNote(
-        id,
-        (n) => n.copyWith(deletedAt: DateTime.now(), isPinned: false),
-      );
+    id,
+    (n) => n.copyWith(deletedAt: DateTime.now(), isPinned: false),
+  );
 
   Future<String?> restoreNote(String id) =>
       _updateNote(id, (n) => n.copyWith(restore: true));
 
   Future<String?> deleteForever(String id) => _persist(
-        _data.copyWith(notes: [
-          for (final n in _data.notes)
-            if (n.id != id) n,
-        ]),
-      );
+    _data.copyWith(
+      notes: [
+        for (final n in _data.notes)
+          if (n.id != id) n,
+      ],
+    ),
+  );
 
   Future<String?> emptyTrash() => _persist(
-        _data.copyWith(notes: [
-          for (final n in _data.notes)
-            if (!n.inTrash) n,
-        ]),
-      );
+    _data.copyWith(
+      notes: [
+        for (final n in _data.notes)
+          if (!n.inTrash) n,
+      ],
+    ),
+  );
 
   // ---------- Nhật ký ----------
   Future<String?> saveJournal(JournalEntry entry) {
@@ -418,11 +485,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<String?> deleteJournal(String id) => _persist(
-        _data.copyWith(journals: [
-          for (final j in _data.journals)
-            if (j.id != id) j,
-        ]),
-      );
+    _data.copyWith(
+      journals: [
+        for (final j in _data.journals)
+          if (j.id != id) j,
+      ],
+    ),
+  );
 
   // ---------- Kho riêng tư ----------
   Future<PickedFile?> pickFile({required bool imagesOnly}) =>
@@ -435,17 +504,19 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final stored = '${_current!.id}_$id.enc';
     await files.write(stored, await crypto.encrypt(file.bytes, key));
     final err = await _persist(
-      _data.copyWith(files: [
-        VaultFile(
-          id: id,
-          fileName: file.name,
-          storedName: stored,
-          isImage: isImage,
-          size: file.bytes.length,
-          createdAt: DateTime.now(),
-        ),
-        ..._data.files,
-      ]),
+      _data.copyWith(
+        files: [
+          VaultFile(
+            id: id,
+            fileName: file.name,
+            storedName: stored,
+            isImage: isImage,
+            size: file.bytes.length,
+            createdAt: DateTime.now(),
+          ),
+          ..._data.files,
+        ],
+      ),
     );
     if (err != null) await files.delete(stored);
     return err;
@@ -466,10 +537,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<String?> deleteFile(VaultFile f) async {
     final err = await _persist(
-      _data.copyWith(files: [
-        for (final x in _data.files)
-          if (x.id != f.id) x,
-      ]),
+      _data.copyWith(
+        files: [
+          for (final x in _data.files)
+            if (x.id != f.id) x,
+        ],
+      ),
     );
     if (err == null) await files.delete(f.storedName);
     return err;
@@ -510,9 +583,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return path == null ? 'Đã huỷ sao lưu' : null;
   }
 
-  /// Khôi phục từ tệp sao lưu, cần mã PIN của tài khoản đã tạo tệp đó.
+  /// Khôi phục từ tệp sao lưu, cần mật khẩu của tài khoản đã tạo tệp đó.
   /// Ghi chú / nhật ký trùng id sẽ được thay bằng bản trong tệp.
-  Future<String?> restoreBackup(Uint8List fileBytes, String pin) async {
+  Future<String?> restoreBackup(Uint8List fileBytes, String password) async {
     Map<String, dynamic> json;
     try {
       json = jsonDecode(utf8.decode(fileBytes)) as Map<String, dynamic>;
@@ -522,15 +595,18 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
     try {
       final kek = await crypto.deriveKey(
-        pin,
+        password,
         base64Decode(json['salt'] as String),
         iterations: json['iterations'] as int,
       );
-      final backupKey =
-          await crypto.decrypt(base64Decode(json['wrappedKey'] as String), kek);
+      final backupKey = await crypto.decrypt(
+        base64Decode(json['wrappedKey'] as String),
+        kek,
+      );
       final restored = VaultData.fromJson(
-        jsonDecode(await crypto.decryptString(json['data'] as String, backupKey))
-            as Map<String, dynamic>,
+        jsonDecode(
+          await crypto.decryptString(json['data'] as String, backupKey),
+        ) as Map<String, dynamic>,
       );
       final noteIds = {for (final n in restored.notes) n.id};
       final journalIds = {for (final j in restored.journals) j.id};
@@ -549,7 +625,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         ),
       );
     } on CryptoFailure {
-      return 'Sai mã PIN của bản sao lưu hoặc tệp đã bị hỏng';
+      return 'Sai mật khẩu của bản sao lưu hoặc tệp đã bị hỏng';
     } catch (_) {
       return 'Tệp sao lưu bị hỏng';
     }
@@ -603,8 +679,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       case AppLifecycleState.resumed:
         final at = _pausedAt;
         _pausedAt = null;
-        if (at != null &&
-            DateTime.now().difference(at).inSeconds >= seconds) {
+        if (at != null && DateTime.now().difference(at).inSeconds >= seconds) {
           lock();
         } else {
           _restartIdleTimer();

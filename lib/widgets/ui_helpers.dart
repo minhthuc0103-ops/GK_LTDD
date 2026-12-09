@@ -1,9 +1,7 @@
-// Hàm dùng chung cho giao diện: thông báo, hộp thoại xác nhận, nhập PIN,
+// Hàm dùng chung cho giao diện: thông báo, hộp thoại xác nhận, nhập mật khẩu,
 // định dạng ngày giờ và dung lượng.
 
 import 'package:material_ui/material_ui.dart';
-
-import 'pin_pad.dart';
 
 enum MessageKind { success, error, info }
 
@@ -85,48 +83,110 @@ Future<bool> confirmDialog(
   return ok == true;
 }
 
-/// Hộp thoại nhập mã PIN. [verify] trả về câu lỗi (sai PIN) hoặc null.
-/// Kết quả: mã PIN đúng, hoặc null nếu người dùng huỷ.
-Future<String?> askPin(
+/// Ô nhập mật khẩu có nút ẩn / hiện.
+class PasswordField extends StatefulWidget {
+  const PasswordField({
+    super.key,
+    required this.controller,
+    required this.label,
+    this.onSubmitted,
+    this.autofocus = false,
+    this.errorText,
+  });
+
+  final TextEditingController controller;
+  final String label;
+  final ValueChanged<String>? onSubmitted;
+  final bool autofocus;
+  final String? errorText;
+
+  @override
+  State<PasswordField> createState() => _PasswordFieldState();
+}
+
+class _PasswordFieldState extends State<PasswordField> {
+  bool _hidden = true;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: widget.controller,
+      obscureText: _hidden,
+      autofocus: widget.autofocus,
+      autocorrect: false,
+      enableSuggestions: false,
+      onSubmitted: widget.onSubmitted,
+      decoration: InputDecoration(
+        labelText: widget.label,
+        errorText: widget.errorText,
+        prefixIcon: const Icon(Icons.lock_outline),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        suffixIcon: IconButton(
+          tooltip: _hidden ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
+          onPressed: () => setState(() => _hidden = !_hidden),
+          icon: Icon(
+            _hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Hộp thoại nhập mật khẩu. [verify] trả về câu lỗi (sai mật khẩu) hoặc null.
+/// Kết quả: mật khẩu đúng, hoặc null nếu người dùng huỷ.
+Future<String?> askPassword(
   BuildContext context, {
   required String title,
-  required Future<String?> Function(String pin) verify,
+  required Future<String?> Function(String password) verify,
 }) {
   return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (_) => _PinSheet(title: title, verify: verify),
+    builder: (_) => _PasswordSheet(title: title, verify: verify),
   );
 }
 
-class _PinSheet extends StatefulWidget {
-  const _PinSheet({required this.title, required this.verify});
+class _PasswordSheet extends StatefulWidget {
+  const _PasswordSheet({required this.title, required this.verify});
 
   final String title;
-  final Future<String?> Function(String pin) verify;
+  final Future<String?> Function(String password) verify;
 
   @override
-  State<_PinSheet> createState() => _PinSheetState();
+  State<_PasswordSheet> createState() => _PasswordSheetState();
 }
 
-class _PinSheetState extends State<_PinSheet> {
+class _PasswordSheetState extends State<_PasswordSheet> {
+  final _controller = TextEditingController();
   String? _error;
   bool _busy = false;
 
-  Future<void> _submit(String pin) async {
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_controller.text.isEmpty) {
+      setState(() => _error = 'Hãy nhập mật khẩu');
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
     });
-    final err = await widget.verify(pin);
+    final err = await widget.verify(_controller.text);
     if (!mounted) return;
     if (err == null) {
-      Navigator.pop(context, pin);
+      Navigator.pop(context, _controller.text);
     } else {
       setState(() {
         _busy = false;
         _error = err;
+        _controller.clear();
       });
     }
   }
@@ -135,19 +195,42 @@ class _PinSheetState extends State<_PinSheet> {
   Widget build(BuildContext context) {
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          0,
+          16,
+          16 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
               widget.title,
-              style: Theme.of(context)
-                  .textTheme
-                  .titleMedium
+              style: Theme.of(context).textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.w700),
             ),
-            const SizedBox(height: 20),
-            PinPad(onCompleted: _submit, error: _error, enabled: !_busy),
+            const SizedBox(height: 16),
+            PasswordField(
+              key: const Key('ask_password'),
+              controller: _controller,
+              label: 'Mật khẩu',
+              autofocus: true,
+              errorText: _error,
+              onSubmitted: (_) => _submit(),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              key: const Key('ask_password_ok'),
+              onPressed: _busy ? null : _submit,
+              child: _busy
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Xác nhận'),
+            ),
           ],
         ),
       ),
@@ -172,7 +255,8 @@ const _weekdays = [
   'Chủ Nhật',
 ];
 
-String formatLongDate(DateTime d) => '${_weekdays[d.weekday - 1]}, ${formatDate(d)}';
+String formatLongDate(DateTime d) =>
+    '${_weekdays[d.weekday - 1]}, ${formatDate(d)}';
 
 bool sameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
@@ -200,8 +284,9 @@ class SectionTitle extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: theme.textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w700),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
           ?trailing,
@@ -226,7 +311,11 @@ class EmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 56, color: scheme.onSurfaceVariant.withValues(alpha: 0.6)),
+          Icon(
+            icon,
+            size: 56,
+            color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
+          ),
           const SizedBox(height: 12),
           Text(
             message,

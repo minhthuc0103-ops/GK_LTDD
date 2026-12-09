@@ -32,7 +32,10 @@ class AccountRepository {
 
   /// Trả về câu báo lỗi, hoặc null nếu lưu được.
   Future<String?> saveAll(List<Account> list) async {
-    final r = await service.savePlain(accountsStorage, Account.encodeList(list));
+    final r = await service.savePlain(
+      accountsStorage,
+      Account.encodeList(list),
+    );
     return r.error;
   }
 
@@ -51,34 +54,36 @@ class AccountRepository {
       service.savePlain(settingsStorage, jsonEncode(settings));
 
   // ---------- Khoá dữ liệu ----------
-  /// Tạo tài khoản mới: sinh khoá dữ liệu ngẫu nhiên, bọc bằng khoá từ PIN.
+  /// Tạo tài khoản mới: sinh khoá dữ liệu ngẫu nhiên, bọc bằng khoá từ mật khẩu.
   Future<({Account account, Uint8List key})> create(
     String name,
-    String pin,
+    String username,
+    String password,
   ) async {
     final key = crypto.newDataKey();
     final account = await _wrap(
       Account(
         id: uniqueId(),
         name: name,
+        username: username,
         salt: '',
         wrappedKey: '',
         iterations: crypto.pinIterations,
         createdAt: DateTime.now(),
       ),
       key,
-      pin,
+      password,
     );
     return (account: account, key: key);
   }
 
-  /// Bọc lại khoá dữ liệu bằng PIN (dùng khi tạo tài khoản và đổi PIN).
-  Future<Account> rewrap(Account a, Uint8List key, String pin) =>
-      _wrap(a, key, pin);
+  /// Bọc lại khoá dữ liệu bằng mật khẩu (dùng khi tạo tài khoản, đổi và đặt lại mật khẩu).
+  Future<Account> rewrap(Account a, Uint8List key, String password) =>
+      _wrap(a, key, password);
 
-  Future<Account> _wrap(Account a, Uint8List key, String pin) async {
+  Future<Account> _wrap(Account a, Uint8List key, String password) async {
     final salt = crypto.randomBytes(16);
-    final kek = await crypto.deriveKey(pin, salt);
+    final kek = await crypto.deriveKey(password, salt);
     final wrapped = await crypto.encrypt(key, kek);
     return a.copyWith(
       salt: base64Encode(salt),
@@ -87,11 +92,11 @@ class AccountRepository {
     );
   }
 
-  /// Mở khoá dữ liệu bằng PIN. Sai PIN thì trả về null (MAC của GCM sai).
-  Future<Uint8List?> unwrapWithPin(Account a, String pin) async {
+  /// Mở khoá dữ liệu bằng mật khẩu. Sai mật khẩu thì trả về null (MAC của GCM sai).
+  Future<Uint8List?> unwrapWithPassword(Account a, String password) async {
     try {
       final kek = await crypto.deriveKey(
-        pin,
+        password,
         base64Decode(a.salt),
         iterations: a.iterations,
       );
@@ -104,17 +109,17 @@ class AccountRepository {
   }
 
   PromptInfo _prompt(String title, String name) => PromptInfo(
-        androidPromptInfo: AndroidPromptInfo(
-          title: title,
-          subtitle: 'Secret Note · $name',
-          negativeButton: 'Dùng mã PIN',
-          confirmationRequired: false,
-        ),
-        iosPromptInfo: IosPromptInfo(
-          accessTitle: '$title ($name)',
-          saveTitle: 'Bật đăng nhập sinh trắc học cho $name',
-        ),
-      );
+    androidPromptInfo: AndroidPromptInfo(
+      title: title,
+      subtitle: 'Secret Note · $name',
+      negativeButton: 'Dùng mật khẩu',
+      confirmationRequired: false,
+    ),
+    iosPromptInfo: IosPromptInfo(
+      accessTitle: '$title ($name)',
+      saveTitle: 'Bật đăng nhập sinh trắc học cho $name',
+    ),
+  );
 
   /// Đọc khoá dữ liệu sau khi quét sinh trắc học.
   Future<BiometricResult<Uint8List>> unwrapWithBiometric(
@@ -129,7 +134,7 @@ class AccountRepository {
     final raw = r.data;
     if (raw == null || raw.isEmpty) {
       return const BiometricResult.fail(
-        'Chưa bật đăng nhập sinh trắc học cho tài khoản này. Hãy dùng mã PIN.',
+        'Chưa bật đăng nhập sinh trắc học cho tài khoản này. Hãy đăng nhập bằng mật khẩu.',
       );
     }
     try {

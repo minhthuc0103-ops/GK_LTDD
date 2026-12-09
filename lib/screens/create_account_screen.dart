@@ -1,12 +1,12 @@
-// Tạo tài khoản: nhập tên, đặt mã PIN 6 số (nhập 2 lần), tuỳ chọn bật
-// đăng nhập sinh trắc học. Lần đầu mở app sẽ vào thẳng màn hình này.
+// Đăng ký tài khoản: họ tên, tên đăng nhập, mật khẩu (nhập 2 lần), tuỳ chọn
+// bật đăng nhập bằng Face ID / vân tay. Lần đầu mở app sẽ vào màn hình này.
 
 import 'package:material_ui/material_ui.dart';
 
 import '../app_controller.dart';
 import '../app_info.dart';
+import '../widgets/auth_widgets.dart';
 import '../widgets/common_widgets.dart';
-import '../widgets/pin_pad.dart';
 import '../widgets/ui_helpers.dart';
 import 'main_shell.dart';
 
@@ -21,73 +21,57 @@ class CreateAccountScreen extends StatefulWidget {
 
 class _CreateAccountScreenState extends State<CreateAccountScreen> {
   final _name = TextEditingController();
-  int _step = 0; // 0: tên, 1: đặt PIN, 2: nhập lại PIN
-  String _firstPin = '';
-  String? _nameError;
-  String? _pinError;
+  final _username = TextEditingController();
+  final _password = TextEditingController();
+  final _confirm = TextEditingController();
   bool _biometric = true;
   bool _busy = false;
+  String? _error;
 
   @override
   void dispose() {
     _name.dispose();
+    _username.dispose();
+    _password.dispose();
+    _confirm.dispose();
     super.dispose();
   }
 
-  void _nextFromName() {
+  Future<void> _submit() async {
     final c = AppScope.read(context);
-    final name = _name.text.trim();
-    if (name.isEmpty) {
-      setState(() => _nameError = 'Hãy nhập tên của bạn');
-      return;
+    String? err;
+    if (_name.text.trim().isEmpty) {
+      err = 'Hãy nhập họ tên';
+    } else {
+      err =
+          c.validateUsername(_username.text) ??
+          AppController.validatePassword(_password.text);
     }
-    if (c.accounts.any((a) => a.name.toLowerCase() == name.toLowerCase())) {
-      setState(() => _nameError = 'Tên tài khoản này đã có');
-      return;
+    if (err == null && _password.text != _confirm.text) {
+      err = 'Hai mật khẩu không khớp';
     }
+    if (err != null) return setState(() => _error = err);
+
     FocusScope.of(context).unfocus();
     setState(() {
-      _nameError = null;
-      _step = 1;
+      _busy = true;
+      _error = null;
     });
-  }
-
-  Future<void> _onPin(String pin) async {
-    if (_step == 1) {
-      if (RegExp(r'^(\d)\1+$').hasMatch(pin) || pin == '123456') {
-        setState(() => _pinError = 'Mã PIN quá dễ đoán, hãy chọn mã khác');
-        return;
-      }
-      setState(() {
-        _firstPin = pin;
-        _pinError = null;
-        _step = 2;
-      });
-      return;
-    }
-    if (pin != _firstPin) {
-      setState(() {
-        _pinError = 'Hai lần nhập không khớp. Đặt lại mã PIN.';
-        _step = 1;
-      });
-      return;
-    }
-    setState(() => _busy = true);
-    final c = AppScope.read(context);
-    final err = await c.createAccount(
+    final r = await c.createAccount(
       _name.text,
-      pin,
+      _username.text,
+      _password.text,
       enableBiometric: _biometric,
     );
     if (!mounted) return;
-    if (err != null) {
+    if (r != null) {
       setState(() {
         _busy = false;
-        _step = 0;
+        _error = r;
       });
-      showMessage(context, err, kind: MessageKind.error);
       return;
     }
+    showMessage(context, 'Đăng ký thành công', kind: MessageKind.success);
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute<void>(builder: (_) => const MainShell()),
       (_) => false,
@@ -97,122 +81,146 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final c = AppScope.of(context);
+    final canPop = Navigator.of(context).canPop();
 
-    final title = switch (_step) {
-      0 => widget.firstRun ? 'Chào mừng đến $kAppName' : 'Thêm tài khoản',
-      1 => 'Đặt mã PIN 6 số',
-      _ => 'Nhập lại mã PIN',
-    };
-    final subtitle = switch (_step) {
-      0 => 'Mỗi tài khoản có kho ghi chú, nhật ký và tệp riêng, được mã hoá '
-          'bằng khoá của riêng bạn.',
-      1 => 'Mã PIN dùng để đăng nhập và giải mã dữ liệu. Không ai khác, kể cả '
-          'ứng dụng, biết được mã này.',
-      _ => 'Nhập lại để xác nhận.',
-    };
-
-    return PopScope(
-      canPop: _step == 0,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) setState(() => _step = _step - 1);
-      },
-      child: Scaffold(
-        appBar: AppBar(
-          automaticallyImplyLeading: !widget.firstRun || _step > 0,
-          leading: _step > 0
-              ? IconButton(
-                  icon: const Icon(Icons.arrow_back),
-                  onPressed: _busy ? null : () => setState(() => _step--),
-                )
-              : null,
-        ),
-        extendBodyBehindAppBar: true,
-        body: GradientBackground(
-          child: SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 420),
-                  child: Column(
-                    children: [
-                      const AppLogo(size: 72),
-                      const SizedBox(height: 20),
-                      Text(
-                        title,
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.headlineSmall
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        subtitle,
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodyMedium
-                            ?.copyWith(color: scheme.onSurfaceVariant),
-                      ),
-                      const SizedBox(height: 28),
-                      if (_step == 0) ...[
-                        TextField(
-                          key: const Key('account_name'),
+    return Scaffold(
+      backgroundColor: const Color(0xFF0D0B33),
+      body: AuthBackground(
+        child: SafeArea(
+          child: Stack(
+            children: [
+              Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 460),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Center(child: AppLogo(size: 56)),
+                        const SizedBox(height: 14),
+                        Text(
+                          widget.firstRun
+                              ? 'Chào mừng đến $kAppName'
+                              : 'Tạo tài khoản',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            color: kAuthText,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          kSlogan,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: kAuthMuted),
+                        ),
+                        const SizedBox(height: 28),
+                        AuthField(
+                          key: const Key('reg_name'),
                           controller: _name,
-                          maxLength: 40,
-                          textCapitalization: TextCapitalization.words,
-                          onSubmitted: (_) => _nextFromName(),
-                          decoration: InputDecoration(
-                            labelText: 'Tên của bạn',
-                            prefixIcon: const Icon(Icons.person_outline),
-                            errorText: _nameError,
+                          hint: 'Họ và tên',
+                          icon: Icons.badge_outlined,
+                          enabled: !_busy,
+                          textInputAction: TextInputAction.next,
+                        ),
+                        const SizedBox(height: 14),
+                        AuthField(
+                          key: const Key('reg_username'),
+                          controller: _username,
+                          hint: 'Tên đăng nhập',
+                          icon: Icons.person_outline,
+                          enabled: !_busy,
+                          textInputAction: TextInputAction.next,
+                        ),
+                        const SizedBox(height: 14),
+                        AuthField(
+                          key: const Key('reg_password'),
+                          controller: _password,
+                          hint:
+                              'Mật khẩu (ít nhất '
+                              '${AppController.minPasswordLength} ký tự)',
+                          icon: Icons.lock_outline,
+                          obscure: true,
+                          enabled: !_busy,
+                          textInputAction: TextInputAction.next,
+                        ),
+                        const SizedBox(height: 14),
+                        AuthField(
+                          key: const Key('reg_confirm'),
+                          controller: _confirm,
+                          hint: 'Nhập lại mật khẩu',
+                          icon: Icons.lock_outline,
+                          obscure: true,
+                          enabled: !_busy,
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (_) => _submit(),
+                        ),
+                        const SizedBox(height: 10),
+                        SwitchListTile(
+                          key: const Key('reg_biometric'),
+                          contentPadding: EdgeInsets.zero,
+                          value: _biometric && c.biometricAvailable,
+                          onChanged: c.biometricAvailable && !_busy
+                              ? (v) => setState(() => _biometric = v)
+                              : null,
+                          activeThumbColor: kAuthAccent,
+                          secondary: Icon(biometricIcon, color: kAuthAccent),
+                          title: Text(
+                            'Đăng nhập bằng $biometricName',
+                            style: const TextStyle(color: kAuthText),
+                          ),
+                          subtitle: Text(
+                            c.biometricAvailable
+                                ? 'Cũng dùng để đặt lại khi quên mật khẩu'
+                                : 'Máy chưa hỗ trợ hoặc chưa đăng ký',
+                            style: const TextStyle(color: kAuthMuted),
                           ),
                         ),
-                        const SizedBox(height: 8),
-                        Card(
-                          child: SwitchListTile(
-                            value: _biometric && c.biometricAvailable,
-                            onChanged: c.biometricAvailable
-                                ? (v) => setState(() => _biometric = v)
-                                : null,
-                            secondary: Icon(biometricIcon),
-                            title: Text('Đăng nhập bằng $biometricName'),
-                            subtitle: Text(
-                              c.biometricAvailable
-                                  ? 'Có thể tắt / bật lại trong Cài đặt'
-                                  : c.service.describeSupport(c.support),
-                            ),
-                          ),
+                        AuthError(_error),
+                        const SizedBox(height: 18),
+                        AuthButton(
+                          key: const Key('reg_submit'),
+                          label: 'Đăng ký',
+                          busy: _busy,
+                          onPressed: _submit,
                         ),
-                        const SizedBox(height: 24),
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton(
-                            onPressed: _nextFromName,
-                            child: const Text('Tiếp tục'),
-                          ),
-                        ),
-                      ] else if (_busy)
-                        const Padding(
-                          padding: EdgeInsets.all(48),
-                          child: Column(
+                        if (canPop) ...[
+                          const SizedBox(height: 18),
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              CircularProgressIndicator(),
-                              SizedBox(height: 16),
-                              Text('Đang tạo khoá mã hoá...'),
+                              const Text(
+                                'Đã có tài khoản? ',
+                                style: TextStyle(
+                                  color: kAuthMuted,
+                                  fontSize: 16,
+                                ),
+                              ),
+                              AuthLink(
+                                'Đăng nhập',
+                                accent: true,
+                                onTap: _busy
+                                    ? null
+                                    : () => Navigator.of(context).pop(),
+                              ),
                             ],
                           ),
-                        )
-                      else
-                        PinPad(
-                          key: ValueKey('pin_step_$_step'),
-                          onCompleted: _onPin,
-                          error: _pinError,
-                        ),
-                    ],
+                        ],
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
+              if (canPop)
+                IconButton(
+                  tooltip: 'Quay lại',
+                  onPressed: _busy ? null : () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.arrow_back, color: kAuthText),
+                ),
+            ],
           ),
         ),
       ),

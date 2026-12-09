@@ -1,5 +1,6 @@
-// Kiểm thử giao diện: luồng Splash → tạo tài khoản → Dashboard, đăng nhập,
-// tạo ghi chú, tìm kiếm, nhật ký, kho, khoá ứng dụng.
+// Kiểm thử giao diện: luồng Splash → đăng ký → Dashboard, đăng nhập bằng
+// mật khẩu / sinh trắc học, đổi tài khoản, tạo ghi chú, tìm kiếm, nhật ký,
+// kho, khoá ứng dụng.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gk_ltdd/app_controller.dart';
@@ -9,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'fake_biometric_service.dart';
 
-const pinA = '246810';
+const pinA = 'matkhau123';
 
 /// Có hiệu ứng lặp vô hạn nên không dùng pumpAndSettle.
 Future<void> settle(WidgetTester tester, [int steps = 30]) async {
@@ -33,11 +34,10 @@ Future<void> pumpApp(WidgetTester tester, AppController c) async {
   await settle(tester, 25); // qua Splash
 }
 
-Future<void> typePin(WidgetTester tester, String pin) async {
-  for (final d in pin.split('')) {
-    await tester.tap(find.byKey(Key('pin_key_$d')));
-    await tester.pump();
-  }
+/// Nhập mật khẩu rồi bấm "Đăng nhập".
+Future<void> typePin(WidgetTester tester, String password) async {
+  await tester.enterText(find.byKey(const Key('login_password')), password);
+  await tester.tap(find.byKey(const Key('login_button')));
   await settle(tester, 10);
 }
 
@@ -50,47 +50,62 @@ Future<void> tapTab(WidgetTester tester, String label) async {
 }
 
 /// Tạo sẵn tài khoản rồi khoá lại, để app mở ra ở màn hình đăng nhập.
-Future<AppController> withAccount(String name) async {
+Future<AppController> withAccount(String name, [String? username]) async {
   final c = newController();
-  await c.createAccount(name, pinA, enableBiometric: true);
+  final user = username ?? 'user${name.length}';
+  expect(
+    await c.createAccount(name, user, pinA, enableBiometric: true),
+    isNull,
+  );
   c.stopTimers();
   c.lock();
   return c;
 }
 
 void main() {
-  testWidgets('Lần đầu: Splash → tạo tài khoản → Dashboard', (tester) async {
+  testWidgets('Lần đầu: Splash → đăng ký → Dashboard', (tester) async {
     final c = newController();
     await pumpApp(tester, c);
 
     expect(find.text('Chào mừng đến Secret Note'), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('account_name')), 'Tô Minh Thức');
-    await tester.tap(find.text('Tiếp tục'));
+    await tester.enterText(find.byKey(const Key('reg_name')), 'Tô Minh Thức');
+    await tester.enterText(find.byKey(const Key('reg_username')), 'minhthuc');
+    await tester.enterText(find.byKey(const Key('reg_password')), '123');
+    await tester.enterText(find.byKey(const Key('reg_confirm')), '123');
+    await tester.tap(find.byKey(const Key('reg_submit')));
     await settle(tester, 5);
+    expect(find.text('Mật khẩu phải có ít nhất 6 ký tự'), findsOneWidget);
 
-    expect(find.text('Đặt mã PIN 6 số'), findsOneWidget);
-    await typePin(tester, '111111');
-    expect(find.text('Mã PIN quá dễ đoán, hãy chọn mã khác'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('reg_password')), pinA);
+    await tester.enterText(find.byKey(const Key('reg_confirm')), 'khac1234');
+    await tester.tap(find.byKey(const Key('reg_submit')));
+    await settle(tester, 5);
+    expect(find.text('Hai mật khẩu không khớp'), findsOneWidget);
 
-    await typePin(tester, pinA);
-    expect(find.text('Nhập lại mã PIN'), findsOneWidget);
-    await typePin(tester, pinA);
-    await settle(tester, 10);
+    await tester.enterText(find.byKey(const Key('reg_confirm')), pinA);
+    await tester.tap(find.byKey(const Key('reg_submit')));
+    await settle(tester, 20);
 
     expect(find.text('Tô Minh Thức'), findsOneWidget);
     expect(find.text('Ghi chú mới'), findsOneWidget);
     expect(c.isUnlocked, isTrue);
+    expect(c.current!.username, 'minhthuc');
+    expect(c.current!.biometricEnabled, isTrue);
   });
 
-  testWidgets('Đăng nhập: sai PIN báo lỗi, đúng PIN vào Dashboard', (
+  testWidgets('Đăng nhập: hiện sẵn tên, sai mật khẩu báo lỗi, đúng thì vào', (
     tester,
   ) async {
     final c = await withAccount('Phạm Thái Phong');
     await pumpApp(tester, c);
 
-    expect(find.text('Xin chào, Phong'), findsOneWidget);
-    await typePin(tester, '000999');
-    expect(find.text('Sai mã PIN. Còn 4 lần thử.'), findsOneWidget);
+    expect(find.text('Xin chào,'), findsOneWidget);
+    expect(find.text('PHẠM THÁI PHONG'), findsOneWidget);
+    expect(find.byKey(const Key('login_username')), findsNothing);
+    expect(find.text('Quên mật khẩu?'), findsOneWidget);
+
+    await typePin(tester, 'sai-mat-khau');
+    expect(find.text('Sai mật khẩu. Còn 4 lần thử.'), findsOneWidget);
 
     await typePin(tester, pinA);
     await settle(tester, 10);
@@ -102,10 +117,32 @@ void main() {
     final c = await withAccount('Phan Thanh Trọng');
     await pumpApp(tester, c);
 
-    await tester.tap(find.byKey(const Key('pin_biometric')));
+    await tester.tap(find.byKey(const Key('login_biometric')));
     await settle(tester, 15);
     expect(find.text('Phan Thanh Trọng'), findsOneWidget);
     expect(c.isUnlocked, isTrue);
+  });
+
+  testWidgets('Đổi tài khoản: đăng nhập bằng tên đăng nhập của người khác', (
+    tester,
+  ) async {
+    final c = await withAccount('Thức', 'thuc');
+    expect(await c.createAccount('Trọng', 'trong', 'trong1234'), isNull);
+    c.stopTimers();
+    c.lock();
+    await pumpApp(tester, c);
+
+    expect(find.text('TRỌNG'), findsOneWidget); // tài khoản dùng gần nhất
+    await tester.tap(find.byKey(const Key('switch_account')));
+    await settle(tester, 5);
+
+    await tester.enterText(find.byKey(const Key('login_username')), 'thuc');
+    await typePin(tester, 'trong1234');
+    expect(find.text('Sai mật khẩu. Còn 4 lần thử.'), findsOneWidget);
+
+    await typePin(tester, pinA);
+    await settle(tester, 10);
+    expect(c.current!.username, 'thuc');
   });
 
   testWidgets('Tạo ghi chú, tìm kiếm, khoá ứng dụng', (tester) async {
@@ -144,7 +181,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Khoá ngay'));
     await settle(tester, 15);
-    expect(find.text('Xin chào, Thức'), findsOneWidget);
+    expect(find.text('THỨC'), findsOneWidget);
     expect(c.isUnlocked, isFalse);
   });
 

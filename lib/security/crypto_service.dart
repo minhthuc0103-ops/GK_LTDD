@@ -2,8 +2,8 @@
 //
 // - Mỗi lần mã hoá dùng một nonce/IV ngẫu nhiên mới, không bao giờ dùng lại.
 // - GCM có MAC: sai khoá hoặc dữ liệu bị sửa thì giải mã báo lỗi ngay.
-// - Khoá từ mã PIN được suy ra bằng PBKDF2-HMAC-SHA256 có salt riêng, nên
-//   không lưu mã PIN hay khoá dưới dạng văn bản thuần.
+// - Khoá từ mật khẩu được suy ra bằng PBKDF2-HMAC-SHA256 có salt riêng, nên
+//   không lưu mật khẩu hay khoá dưới dạng văn bản thuần.
 
 import 'dart:convert';
 import 'dart:math';
@@ -11,7 +11,7 @@ import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
 
-/// Giải mã thất bại: sai khoá (sai PIN) hoặc dữ liệu bị hỏng / bị sửa.
+/// Giải mã thất bại: sai khoá (sai mật khẩu) hoặc dữ liệu bị hỏng / bị sửa.
 class CryptoFailure implements Exception {
   const CryptoFailure();
 
@@ -33,9 +33,9 @@ class CryptoService {
   /// Khoá dữ liệu (DEK) 256 bit ngẫu nhiên cho mỗi tài khoản.
   Uint8List newDataKey() => randomBytes(32);
 
-  /// Suy ra khoá 256 bit từ mã PIN + salt.
+  /// Suy ra khoá 256 bit từ mật khẩu + salt.
   Future<Uint8List> deriveKey(
-    String pin,
+    String password,
     List<int> salt, {
     int? iterations,
   }) async {
@@ -44,7 +44,10 @@ class CryptoService {
       iterations: iterations ?? pinIterations,
       bits: 256,
     );
-    final key = await kdf.deriveKeyFromPassword(password: pin, nonce: salt);
+    final key = await kdf.deriveKeyFromPassword(
+      password: password,
+      nonce: salt,
+    );
     return Uint8List.fromList(await key.extractBytes());
   }
 

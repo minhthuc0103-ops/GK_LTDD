@@ -1,4 +1,4 @@
-// Màn hình 8 - Security Center: trạng thái bảo mật của tài khoản, quản lý PIN,
+// Màn hình 8 - Security Center: trạng thái bảo mật của tài khoản, quản lý mật khẩu,
 // sinh trắc học, tự động khoá và thông tin mã hoá.
 
 import 'package:material_ui/material_ui.dart';
@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_controller.dart';
 import '../app_info.dart';
 import '../widgets/ui_helpers.dart';
-import 'change_pin_screen.dart';
+import 'change_password_screen.dart';
 
 class SecurityCenterScreen extends StatelessWidget {
   const SecurityCenterScreen({super.key});
@@ -43,7 +43,9 @@ class SecurityCenterScreen extends StatelessWidget {
       showResult(
         context,
         err,
-        on ? 'Đã bật đăng nhập $biometricName' : 'Đã tắt đăng nhập $biometricName',
+        on
+            ? 'Đã bật đăng nhập $biometricName'
+            : 'Đã tắt đăng nhập $biometricName',
       );
     }
   }
@@ -57,7 +59,7 @@ class SecurityCenterScreen extends StatelessWidget {
     if (a == null) return const SizedBox.shrink();
 
     final checks = [
-      true, // luôn có PIN
+      true, // luôn có mật khẩu
       a.biometricEnabled,
       a.autoLockSeconds >= 0 && a.autoLockSeconds <= 60,
       true, // dữ liệu luôn được mã hoá
@@ -91,14 +93,14 @@ class SecurityCenterScreen extends StatelessWidget {
                               value: score / checks.length,
                               strokeWidth: 7,
                               color: color,
-                              backgroundColor:
-                                  color.withValues(alpha: 0.15),
+                              backgroundColor: color.withValues(alpha: 0.15),
                             ),
                           ),
                           Text(
                             '$score/${checks.length}',
-                            style: theme.textTheme.titleMedium
-                                ?.copyWith(fontWeight: FontWeight.w800),
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ],
                       ),
@@ -108,7 +110,10 @@ class SecurityCenterScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Mức bảo mật', style: theme.textTheme.bodyMedium),
+                          Text(
+                            'Mức bảo mật',
+                            style: theme.textTheme.bodyMedium,
+                          ),
                           Text(
                             level,
                             style: theme.textTheme.headlineSmall?.copyWith(
@@ -120,8 +125,9 @@ class SecurityCenterScreen extends StatelessWidget {
                             Text(
                               'Bật sinh trắc học và tự khoá ≤ 1 phút để đạt '
                               'mức cao.',
-                              style: theme.textTheme.bodySmall
-                                  ?.copyWith(color: scheme.onSurfaceVariant),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
                             ),
                         ],
                       ),
@@ -135,13 +141,15 @@ class SecurityCenterScreen extends StatelessWidget {
               child: Column(
                 children: [
                   ListTile(
-                    leading: const Icon(Icons.pin_outlined),
-                    title: const Text('Mã PIN'),
-                    subtitle: const Text('Đã đặt · 6 số, không lưu dạng thuần'),
+                    leading: const Icon(Icons.password),
+                    title: const Text('Mật khẩu'),
+                    subtitle: const Text(
+                      'Đã đặt · không lưu dạng thuần · chạm để đổi',
+                    ),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (_) => const ChangePinScreen(),
+                        builder: (_) => const ChangePasswordScreen(),
                       ),
                     ),
                   ),
@@ -194,7 +202,7 @@ class SecurityCenterScreen extends StatelessWidget {
                           : 'Khoá bảo vệ bởi Android Keystore',
                     ),
                     subtitle: const Text(
-                      'Khoá dữ liệu chỉ mở được bằng mã PIN (PBKDF2) hoặc '
+                      'Khoá dữ liệu chỉ mở được bằng mật khẩu (PBKDF2) hoặc '
                       'sinh trắc học qua biometric_storage.',
                     ),
                   ),
