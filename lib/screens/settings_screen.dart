@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_controller.dart';
 import '../app_info.dart';
-import '../models/member.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/ui_helpers.dart';
 import 'change_password_screen.dart';
@@ -254,45 +253,6 @@ class SettingsScreen extends StatelessWidget {
                     onTap: () => _deleteAccount(context),
                   ),
                 ],
-              ),
-            ),
-
-            const SectionTitle('Giới thiệu'),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  children: [
-                    const AppLogo(size: 56),
-                    const SizedBox(height: 12),
-                    Text(
-                      kAppName,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    Text(
-                      '“$kSlogan”',
-                      style: TextStyle(
-                        fontStyle: FontStyle.italic,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    for (final m in kMembers)
-                      ListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        leading: CircleAvatar(
-                          radius: 16,
-                          backgroundColor: scheme.primaryContainer,
-                          child: Text(m.initial),
-                        ),
-                        title: Text(m.name),
-                        subtitle: Text('MSSV ${m.mssv}'),
-                      ),
-                  ],
-                ),
               ),
             ),
           ],

@@ -11,7 +11,7 @@ Bài tập môn Lập trình di động. Ứng dụng ghi chú riêng tư làm t
 | Khu vực | Nội dung |
 |---|---|
 | Splash | Logo, tên, khẩu hiệu; kiểm tra đã có tài khoản chưa |
-| Đăng ký | Họ tên, tên đăng nhập, mật khẩu (≥ 6 ký tự, nhập 2 lần), tuỳ chọn bật Face ID / vân tay. Nhiều tài khoản trên một máy, mỗi người kho dữ liệu riêng |
+| Đăng ký | Họ tên, tên đăng nhập, mật khẩu (≥ 6 ký tự, nhập 2 lần). Face ID / vân tay bật sau trong Cài đặt. Nhiều tài khoản trên một máy, mỗi người kho dữ liệu riêng |
 | Đăng nhập | Hiện sẵn tên tài khoản dùng gần nhất, chỉ cần nhập mật khẩu hoặc quét Face ID / vân tay. "Đổi tài khoản" để đăng nhập bằng tên đăng nhập khác. Sai 5 lần khoá 30 giây. "Quên mật khẩu?" đặt lại được nếu đã bật sinh trắc học |
 | Dashboard | Lời chào, thống kê, tìm kiếm nhanh, ghi chú đã ghim, ghi chú gần đây |
 | Note Editor | Tiêu đề, nội dung, danh mục, màu thẻ, ghim / bỏ ghim, chuyển vào thùng rác |

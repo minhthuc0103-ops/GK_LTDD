@@ -90,7 +90,8 @@ void main() {
     expect(find.text('Ghi chú mới'), findsOneWidget);
     expect(c.isUnlocked, isTrue);
     expect(c.current!.username, 'minhthuc');
-    expect(c.current!.biometricEnabled, isTrue);
+    expect(find.byKey(const Key('reg_biometric')), findsNothing);
+    expect(c.current!.biometricEnabled, isFalse);
   });
 
   testWidgets('Đăng nhập: hiện sẵn tên, sai mật khẩu báo lỗi, đúng thì vào', (
@@ -237,6 +238,7 @@ void main() {
     await tapTab(tester, 'Cài đặt');
     expect(find.text('Trung tâm bảo mật'), findsOneWidget);
     expect(find.text('Thùng rác'), findsOneWidget);
+    expect(find.text('Giới thiệu'), findsNothing);
 
     await tester.tap(find.text('Tối'));
     await settle(tester, 5);

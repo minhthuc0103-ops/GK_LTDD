@@ -1,5 +1,5 @@
-// Đăng ký tài khoản: họ tên, tên đăng nhập, mật khẩu (nhập 2 lần), tuỳ chọn
-// bật đăng nhập bằng Face ID / vân tay. Lần đầu mở app sẽ vào màn hình này.
+// Đăng ký tài khoản: họ tên, tên đăng nhập, mật khẩu (nhập 2 lần).
+// Face ID / vân tay bật sau trong Cài đặt. Lần đầu mở app vào màn hình này.
 
 import 'package:material_ui/material_ui.dart';
 
@@ -24,7 +24,6 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
   final _username = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
-  bool _biometric = true;
   bool _busy = false;
   String? _error;
 
@@ -61,7 +60,6 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
       _name.text,
       _username.text,
       _password.text,
-      enableBiometric: _biometric,
     );
     if (!mounted) return;
     if (r != null) {
@@ -81,7 +79,6 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final c = AppScope.of(context);
     final canPop = Navigator.of(context).canPop();
 
     return Scaffold(
@@ -156,27 +153,6 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                           enabled: !_busy,
                           textInputAction: TextInputAction.done,
                           onSubmitted: (_) => _submit(),
-                        ),
-                        const SizedBox(height: 10),
-                        SwitchListTile(
-                          key: const Key('reg_biometric'),
-                          contentPadding: EdgeInsets.zero,
-                          value: _biometric && c.biometricAvailable,
-                          onChanged: c.biometricAvailable && !_busy
-                              ? (v) => setState(() => _biometric = v)
-                              : null,
-                          activeThumbColor: kAuthAccent,
-                          secondary: Icon(biometricIcon, color: kAuthAccent),
-                          title: Text(
-                            'Đăng nhập bằng $biometricName',
-                            style: const TextStyle(color: kAuthText),
-                          ),
-                          subtitle: Text(
-                            c.biometricAvailable
-                                ? 'Cũng dùng để đặt lại khi quên mật khẩu'
-                                : 'Máy chưa hỗ trợ hoặc chưa đăng ký',
-                            style: const TextStyle(color: kAuthMuted),
-                          ),
                         ),
                         AuthError(_error),
                         const SizedBox(height: 18),
