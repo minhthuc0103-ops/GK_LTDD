@@ -43,6 +43,37 @@ class BiometricService {
     darwinBiometricOnly: true,
   );
 
+  /// Tên storage chứa danh sách người dùng (tên + id, không bí mật).
+  static const usersStorage = 'users';
+
+  /// authenticationRequired = false: vẫn mã hoá bằng Keystore / Keychain nhưng
+  /// KHÔNG hỏi vân tay. Dùng cho danh sách người dùng để trang chủ hiện ngay.
+  static final _plainOptions = StorageFileInitOptions(
+    authenticationRequired: false,
+  );
+
+  /// Đọc storage chỉ mã hoá (không hỏi sinh trắc học).
+  Future<BiometricResult<String?>> loadPlain(String name) {
+    return _guard(() async {
+      final file = await BiometricStorage().getStorage(
+        name,
+        options: _plainOptions,
+      );
+      return file.read();
+    });
+  }
+
+  /// Ghi storage chỉ mã hoá (không hỏi sinh trắc học).
+  Future<BiometricResult<void>> savePlain(String name, String content) {
+    return _guard(() async {
+      final file = await BiometricStorage().getStorage(
+        name,
+        options: _plainOptions,
+      );
+      await file.write(content);
+    });
+  }
+
   /// Kiểm tra máy có dùng được vân tay / Face ID không.
   Future<CanAuthenticateResponse> checkSupport() {
     return BiometricStorage().canAuthenticate();

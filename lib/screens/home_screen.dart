@@ -1,32 +1,176 @@
 // PHỤ TRÁCH: Tô Minh Thức
 //
-// Trang chủ: giới thiệu đề tài, cách hoạt động, nút vào demo, thành viên nhóm.
+// Trang chủ: giới thiệu đề tài, danh sách thư mục ghi chú của từng người
+// (thêm được bao nhiêu người cũng được), nhóm thực hiện.
 
+import 'package:biometric_storage/biometric_storage.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_info.dart';
 import '../models/member.dart';
+import '../models/profile.dart';
 import '../services/biometric_service.dart';
 import '../widgets/common_widgets.dart';
 import 'folder_screen.dart';
 import 'lock_screen.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.service});
 
   final BiometricService service;
 
-  void _openFolder(BuildContext context, Member member) {
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  List<Profile> _profiles = [];
+  bool _loading = true;
+
+  BiometricService get _service => widget.service;
+
+  /// Màu avatar khác nhau cho từng người.
+  static const _avatarColors = [
+    Color(0xFF5C6BC0),
+    Color(0xFF26A69A),
+    Color(0xFFEF6C00),
+    Color(0xFFAB47BC),
+    Color(0xFF42A5F5),
+    Color(0xFFEC407A),
+    Color(0xFF7CB342),
+    Color(0xFF8D6E63),
+  ];
+
+  Color _colorOf(Profile p) =>
+      _avatarColors[p.id.hashCode.abs() % _avatarColors.length];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfiles();
+  }
+
+  Future<void> _loadProfiles() async {
+    final r = await _service.loadPlain(BiometricService.usersStorage);
+    if (!mounted) return;
+    setState(() {
+      _profiles = r.isOk ? Profile.decodeList(r.data) : [];
+      _loading = false;
+    });
+    if (!r.isOk) _snack(r.error ?? 'Không đọc được danh sách người dùng');
+  }
+
+  Future<bool> _saveProfiles(List<Profile> next) async {
+    final r = await _service.savePlain(
+      BiometricService.usersStorage,
+      Profile.encodeList(next),
+    );
+    if (!mounted) return false;
+    if (!r.isOk) {
+      _snack(r.error ?? 'Không lưu được danh sách người dùng');
+      return false;
+    }
+    setState(() => _profiles = next);
+    return true;
+  }
+
+  void _snack(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(behavior: SnackBarBehavior.floating, content: Text(message)),
+      );
+  }
+
+  // ---------- Thêm người ----------
+  Future<void> _addProfile() async {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (_) => _AddProfileDialog(
+        existing: [for (final p in _profiles) p.name.toLowerCase()],
+      ),
+    );
+    if (name == null) return;
+    final profile = Profile(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      name: name,
+    );
+    if (await _saveProfiles([..._profiles, profile])) {
+      _snack('Đã tạo thư mục cho ${profile.shortName}');
+    }
+  }
+
+  // ---------- Xoá người: phải xác thực rồi mới xoá ----------
+  Future<void> _removeProfile(Profile p) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: Icon(
+          Icons.warning_amber_rounded,
+          color: Theme.of(ctx).colorScheme.error,
+          size: 36,
+        ),
+        title: Text('Xoá thư mục của ${p.shortName}?'),
+        content: const Text(
+          'Toàn bộ ghi chú trong thư mục sẽ bị xoá vĩnh viễn. '
+          'Bạn cần xác thực sinh trắc học để xoá.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Huỷ'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+              minimumSize: const Size(0, 44),
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Xoá'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+
+    final prompt = PromptInfo(
+      androidPromptInfo: AndroidPromptInfo(
+        title: 'Xoá thư mục của ${p.shortName}',
+        subtitle: kAppName,
+        negativeButton: 'Huỷ',
+        confirmationRequired: false,
+      ),
+      iosPromptInfo: IosPromptInfo(
+        accessTitle: 'Xác thực để xoá thư mục của ${p.shortName}',
+        saveTitle: 'Xác thực để xoá thư mục của ${p.shortName}',
+      ),
+    );
+    // Đọc thử trước để bắt buộc quét sinh trắc học, rồi mới xoá.
+    final auth = await _service.load(name: p.storageName, promptInfo: prompt);
+    if (!auth.isOk) return _snack(auth.error ?? 'Xác thực thất bại');
+    final del = await _service.delete(name: p.storageName, promptInfo: prompt);
+    if (!del.isOk) return _snack(del.error ?? 'Không xoá được thư mục');
+
+    if (await _saveProfiles([
+      for (final x in _profiles)
+        if (x.id != p.id) x,
+    ])) {
+      _snack('Đã xoá thư mục của ${p.shortName}');
+    }
+  }
+
+  void _openFolder(Profile p) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => FolderScreen(service: service, member: member),
+        builder: (_) => FolderScreen(service: _service, profile: p),
       ),
     );
   }
 
-  void _lockApp(BuildContext context) {
+  void _lockApp() {
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => LockScreen(service: service)),
+      MaterialPageRoute<void>(builder: (_) => LockScreen(service: _service)),
     );
   }
 
@@ -43,7 +187,7 @@ class HomeScreen extends StatelessWidget {
           IconButton(
             tooltip: 'Khoá ứng dụng',
             icon: const Icon(Icons.lock_outline),
-            onPressed: () => _lockApp(context),
+            onPressed: _lockApp,
           ),
         ],
       ),
@@ -95,56 +239,43 @@ class HomeScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 24),
 
-                  // ---------- Cách hoạt động ----------
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Cách hoạt động',
-                            style: theme.textTheme.titleMedium
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
-                          const SizedBox(height: 16),
-                          _Step(
-                            number: 1,
-                            title: 'Xác thực',
-                            text: 'Quét $biometricName để chứng minh bạn là '
-                                'chủ thiết bị.',
-                          ),
-                          const _Step(
-                            number: 2,
-                            title: 'Mã hoá',
-                            text: 'Dữ liệu được mã hoá bằng khoá nằm trong '
-                                'Android Keystore hoặc iOS Keychain.',
-                          ),
-                          const _Step(
-                            number: 3,
-                            title: 'Giải mã',
-                            text: 'Chỉ đọc lại được sau khi xác thực thành '
-                                'công.',
-                            last: true,
-                          ),
-                        ],
+                  // ---------- Thư mục ghi chú ----------
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Thư mục ghi chú',
+                          style: theme.textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // ---------- Thư mục ghi chú của từng người ----------
-                  Text(
-                    'Thư mục ghi chú',
-                    style: theme.textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
+                      FilledButton.tonalIcon(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 40),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                        ),
+                        onPressed: _loading ? null : _addProfile,
+                        icon: const Icon(Icons.person_add_alt_1),
+                        label: const Text('Thêm người'),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Mỗi thành viên có một thư mục riêng, mã hoá bằng '
+                    'Mỗi người một thư mục riêng, mã hoá và khoá bằng '
                     '$biometricName.',
                     style: theme.textTheme.bodyMedium
                         ?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 12),
+                  _buildProfiles(theme),
+                  const SizedBox(height: 28),
+
+                  // ---------- Nhóm thực hiện ----------
+                  Text(
+                    'Nhóm thực hiện',
+                    style: theme.textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 12),
                   Card(
@@ -152,11 +283,9 @@ class HomeScreen extends StatelessWidget {
                       children: [
                         for (var i = 0; i < kMembers.length; i++) ...[
                           ListTile(
-                            contentPadding: const EdgeInsets.fromLTRB(
-                              20,
-                              6,
-                              16,
-                              6,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 4,
                             ),
                             leading: CircleAvatar(
                               backgroundColor: scheme.primaryContainer,
@@ -170,20 +299,7 @@ class HomeScreen extends StatelessWidget {
                               ),
                             ),
                             subtitle: Text(
-                              'MSSV ${kMembers[i].mssv}\n${kMembers[i].role}',
-                            ),
-                            isThreeLine: true,
-                            onTap: () => _openFolder(context, kMembers[i]),
-                            trailing: FilledButton.tonalIcon(
-                              style: FilledButton.styleFrom(
-                                minimumSize: const Size(0, 40),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                ),
-                              ),
-                              onPressed: () => _openFolder(context, kMembers[i]),
-                              icon: const Icon(Icons.folder_outlined),
-                              label: const Text('Mở'),
+                              'MSSV ${kMembers[i].mssv} · ${kMembers[i].role}',
                             ),
                           ),
                           if (i < kMembers.length - 1)
@@ -208,61 +324,133 @@ class HomeScreen extends StatelessWidget {
       ),
     );
   }
+
+  Widget _buildProfiles(ThemeData theme) {
+    final scheme = theme.colorScheme;
+    if (_loading) {
+      return const Padding(
+        padding: EdgeInsets.all(24),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_profiles.isEmpty) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            children: [
+              Icon(Icons.folder_off_outlined,
+                  size: 48, color: scheme.onSurfaceVariant),
+              const SizedBox(height: 12),
+              Text(
+                'Chưa có thư mục nào.\nBấm "Thêm người" để tạo thư mục đầu tiên.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Card(
+      child: Column(
+        children: [
+          for (var i = 0; i < _profiles.length; i++) ...[
+            ListTile(
+              contentPadding: const EdgeInsets.fromLTRB(20, 4, 8, 4),
+              leading: CircleAvatar(
+                backgroundColor: _colorOf(_profiles[i]),
+                foregroundColor: Colors.white,
+                child: Text(_profiles[i].initial),
+              ),
+              title: Text(
+                _profiles[i].name,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              subtitle: Text('Khoá bằng $biometricName'),
+              onTap: () => _openFolder(_profiles[i]),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Mở thư mục',
+                    icon: const Icon(Icons.folder_open),
+                    onPressed: () => _openFolder(_profiles[i]),
+                  ),
+                  IconButton(
+                    tooltip: 'Xoá người dùng',
+                    icon: Icon(Icons.delete_outline, color: scheme.error),
+                    onPressed: () => _removeProfile(_profiles[i]),
+                  ),
+                ],
+              ),
+            ),
+            if (i < _profiles.length - 1)
+              const Divider(height: 1, indent: 20, endIndent: 20),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
-/// Một bước trong phần "Cách hoạt động".
-class _Step extends StatelessWidget {
-  const _Step({
-    required this.number,
-    required this.title,
-    required this.text,
-    this.last = false,
-  });
+/// Hộp thoại nhập tên người mới. Không cho trống, không cho trùng tên.
+class _AddProfileDialog extends StatefulWidget {
+  const _AddProfileDialog({required this.existing});
 
-  final int number;
-  final String title;
-  final String text;
-  final bool last;
+  final List<String> existing;
+
+  @override
+  State<_AddProfileDialog> createState() => _AddProfileDialogState();
+}
+
+class _AddProfileDialogState extends State<_AddProfileDialog> {
+  final _name = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final name = _name.text.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (name.isEmpty) {
+      setState(() => _error = 'Hãy nhập tên');
+      return;
+    }
+    if (widget.existing.contains(name.toLowerCase())) {
+      setState(() => _error = 'Tên này đã có thư mục');
+      return;
+    }
+    Navigator.pop(context, name);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Padding(
-      padding: EdgeInsets.only(bottom: last ? 0 : 16),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          CircleAvatar(
-            radius: 16,
-            backgroundColor: scheme.primary,
-            foregroundColor: scheme.onPrimary,
-            child: Text(
-              '$number',
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: theme.textTheme.titleSmall
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  text,
-                  style: theme.textTheme.bodyMedium
-                      ?.copyWith(color: scheme.onSurfaceVariant),
-                ),
-              ],
-            ),
-          ),
-        ],
+    return AlertDialog(
+      title: const Text('Thêm người'),
+      content: TextField(
+        controller: _name,
+        autofocus: true,
+        maxLength: 40,
+        textCapitalization: TextCapitalization.words,
+        onSubmitted: (_) => _submit(),
+        decoration: InputDecoration(labelText: 'Họ và tên', errorText: _error),
       ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Huỷ'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+          onPressed: _submit,
+          child: const Text('Tạo'),
+        ),
+      ],
     );
   }
 }

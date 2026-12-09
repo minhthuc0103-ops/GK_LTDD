@@ -5,7 +5,7 @@ import 'package:biometric_storage/biometric_storage.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_info.dart';
-import '../models/member.dart';
+import '../models/profile.dart';
 import '../models/note.dart';
 import '../services/biometric_service.dart';
 import '../widgets/common_widgets.dart';
@@ -13,10 +13,10 @@ import '../widgets/common_widgets.dart';
 enum _Kind { success, error, info }
 
 class FolderScreen extends StatefulWidget {
-  const FolderScreen({super.key, required this.service, required this.member});
+  const FolderScreen({super.key, required this.service, required this.profile});
 
   final BiometricService service;
-  final Member member;
+  final Profile profile;
 
   @override
   State<FolderScreen> createState() => _FolderScreenState();
@@ -28,7 +28,7 @@ class _FolderScreenState extends State<FolderScreen> {
   bool _busy = false;
 
   BiometricService get _service => widget.service;
-  Member get _member => widget.member;
+  Profile get _member => widget.profile;
 
   PromptInfo get _prompt => PromptInfo(
         androidPromptInfo: AndroidPromptInfo(

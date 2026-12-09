@@ -47,6 +47,16 @@ class FakeBiometricService extends BiometricService {
   }
 
   @override
+  Future<BiometricResult<String?>> loadPlain(String name) async =>
+      BiometricResult.ok(store[name]);
+
+  @override
+  Future<BiometricResult<void>> savePlain(String name, String content) async {
+    store[name] = content;
+    return const BiometricResult.ok();
+  }
+
+  @override
   Future<BiometricResult<void>> delete({
     String name = BiometricService.storageName,
     PromptInfo? promptInfo,
