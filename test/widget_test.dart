@@ -24,7 +24,6 @@ AppController newController() => AppController(
       crypto: CryptoService(pinIterations: 1000),
       files: MemoryFileStore(),
       gateway: FakeFileGateway(),
-      face: FakeFaceUnlockService(),
     );
 
 Future<void> pumpApp(WidgetTester tester, AppController c) async {
@@ -254,8 +253,6 @@ void main() {
   Future<void> deleteCurrentAccount(WidgetTester tester) async {
     await tapTab(tester, 'Cài đặt');
     await tester.scrollUntilVisible(find.text('Xoá tài khoản'), 200);
-    await tester.drag(find.byType(Scrollable).last, const Offset(0, -300));
-    await settle(tester, 5);
     await tester.tap(find.text('Xoá tài khoản'));
     await settle(tester, 10);
     await tester.tap(find.text('Tiếp tục'));
@@ -294,20 +291,5 @@ void main() {
     await deleteCurrentAccount(tester);
     expect(c.accounts, isEmpty);
     expect(find.text('Chào mừng đến Secret Note'), findsOneWidget);
-  });
-
-  testWidgets('Đăng nhập bằng khuôn mặt (Android)', (tester) async {
-    final c = newController();
-    expect(await c.createAccount('Phạm Thái Phong', 'phong', pinA), isNull);
-    expect(await c.setFaceUnlock(true), isNull);
-    c.stopTimers();
-    c.lock();
-    await pumpApp(tester, c);
-
-    expect(find.byKey(const Key('login_biometric')), findsNothing);
-    await tester.tap(find.byKey(const Key('login_face')));
-    await settle(tester, 15);
-    expect(c.isUnlocked, isTrue);
-    expect(find.text('Phạm Thái Phong'), findsOneWidget);
   });
 }

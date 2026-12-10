@@ -16,7 +16,6 @@ class Account {
     required this.iterations,
     required this.createdAt,
     this.biometricEnabled = false,
-    this.faceUnlockEnabled = false,
     this.autoLockSeconds = 60,
     this.lastLoginAt,
     this.failedAttempts = 0,
@@ -38,9 +37,6 @@ class Account {
   final DateTime createdAt;
   final bool biometricEnabled;
 
-  /// Đăng nhập bằng khuôn mặt (Android, local_auth, bảo mật thấp hơn).
-  final bool faceUnlockEnabled;
-
   /// -1: không tự khoá; 0: khoá ngay khi rời app; > 0: số giây.
   final int autoLockSeconds;
   final DateTime? lastLoginAt;
@@ -49,9 +45,6 @@ class Account {
 
   String get bioKeyStorage => 'bio_$id';
   String get dataStorage => 'data_$id';
-
-  /// Khoá dữ liệu dùng cho đăng nhập khuôn mặt (storage chỉ mã hoá).
-  String get faceKeyStorage => 'face_$id';
 
   String get shortName => name.trim().split(RegExp(r'\s+')).last;
   String get initial => shortName.isEmpty ? '?' : shortName[0].toUpperCase();
@@ -62,7 +55,6 @@ class Account {
     String? wrappedKey,
     int? iterations,
     bool? biometricEnabled,
-    bool? faceUnlockEnabled,
     int? autoLockSeconds,
     DateTime? lastLoginAt,
     int? failedAttempts,
@@ -77,7 +69,6 @@ class Account {
     iterations: iterations ?? this.iterations,
     createdAt: createdAt,
     biometricEnabled: biometricEnabled ?? this.biometricEnabled,
-    faceUnlockEnabled: faceUnlockEnabled ?? this.faceUnlockEnabled,
     autoLockSeconds: autoLockSeconds ?? this.autoLockSeconds,
     lastLoginAt: lastLoginAt ?? this.lastLoginAt,
     failedAttempts: failedAttempts ?? this.failedAttempts,
@@ -93,7 +84,6 @@ class Account {
     'iterations': iterations,
     'createdAt': createdAt.toIso8601String(),
     'biometricEnabled': biometricEnabled,
-    'faceUnlockEnabled': faceUnlockEnabled,
     'autoLockSeconds': autoLockSeconds,
     'lastLoginAt': lastLoginAt?.toIso8601String(),
     'failedAttempts': failedAttempts,
@@ -109,7 +99,6 @@ class Account {
     iterations: j['iterations'] as int,
     createdAt: DateTime.parse(j['createdAt'] as String),
     biometricEnabled: j['biometricEnabled'] as bool? ?? false,
-    faceUnlockEnabled: j['faceUnlockEnabled'] as bool? ?? false,
     autoLockSeconds: j['autoLockSeconds'] as int? ?? 60,
     lastLoginAt: DateTime.tryParse(j['lastLoginAt'] as String? ?? ''),
     failedAttempts: j['failedAttempts'] as int? ?? 0,

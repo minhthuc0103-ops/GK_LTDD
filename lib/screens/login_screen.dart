@@ -114,30 +114,13 @@ class _LoginScreenState extends State<LoginScreen> {
     });
   }
 
-  Future<void> _loginFace(Account a) async {
-    FocusScope.of(context).unfocus();
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    final err = await AppScope.read(context).loginWithFace(a);
-    if (!mounted) return;
-    if (err == null) return _enter();
-    setState(() {
-      _busy = false;
-      _error = err;
-    });
-  }
-
   Future<void> _forgot(Account? a) async {
     if (a == null) {
       setState(() => _error = 'Nhập đúng tên đăng nhập trước');
       return;
     }
     final c = AppScope.read(context);
-    final canReset = (a.biometricEnabled && c.biometricAvailable) ||
-        (a.faceUnlockEnabled && c.faceAvailable);
-    if (!canReset) {
+    if (!a.biometricEnabled || !c.biometricAvailable) {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -145,7 +128,7 @@ class _LoginScreenState extends State<LoginScreen> {
           title: const Text('Không thể đặt lại mật khẩu'),
           content: Text(
             'Dữ liệu của bạn được mã hoá bằng chính mật khẩu, nên chỉ đặt lại '
-            'được khi tài khoản đã bật đăng nhập bằng $biometricName hoặc khuôn mặt. '
+            'được khi tài khoản đã bật đăng nhập bằng $biometricName. '
             'Tài khoản này chưa bật nên không ai (kể cả nhà phát triển) '
             'mở được dữ liệu nếu không có mật khẩu.',
           ),
@@ -177,8 +160,6 @@ class _LoginScreenState extends State<LoginScreen> {
     final locked = account == null ? null : c.lockRemaining(account);
     final canBio =
         account != null && account.biometricEnabled && c.biometricAvailable;
-    final canFace =
-        account != null && account.faceUnlockEnabled && c.faceAvailable;
     final enabled = !_busy && locked == null;
 
     return Scaffold(
@@ -304,17 +285,6 @@ class _LoginScreenState extends State<LoginScreen> {
                             tooltip: 'Đăng nhập bằng $biometricName',
                             onPressed: enabled
                                 ? () => _loginBiometric(account)
-                                : null,
-                          ),
-                        ],
-                        if (canFace) ...[
-                          const SizedBox(width: 16),
-                          BiometricButton(
-                            key: const Key('login_face'),
-                            icon: Icons.face_retouching_natural,
-                            tooltip: 'Đăng nhập bằng khuôn mặt',
-                            onPressed: enabled
-                                ? () => _loginFace(account)
                                 : null,
                           ),
                         ],
@@ -487,7 +457,7 @@ class _ResetPasswordSheetState extends State<_ResetPasswordSheet> {
             FilledButton.icon(
               onPressed: _busy ? null : _submit,
               icon: Icon(biometricIcon),
-              label: const Text('Xác thực sinh trắc học để đặt lại'),
+              label: Text('Xác thực bằng $biometricName'),
             ),
           ],
         ),

@@ -5,7 +5,6 @@ import 'dart:typed_data';
 import 'package:biometric_storage/biometric_storage.dart';
 import 'package:gk_ltdd/data/file_store.dart';
 import 'package:gk_ltdd/services/biometric_service.dart';
-import 'package:gk_ltdd/services/face_unlock_service.dart';
 
 class FakeBiometricService extends BiometricService {
   FakeBiometricService({this.support = CanAuthenticateResponse.success});
@@ -110,30 +109,5 @@ class FakeFileGateway extends FileGateway {
   Future<String?> save(String fileName, Uint8List bytes) async {
     saved[fileName] = bytes;
     return '/fake/$fileName';
-  }
-}
-
-/// Giả lập nhận diện khuôn mặt (local_auth) để test không cần camera.
-class FakeFaceUnlockService extends FaceUnlockService {
-  FakeFaceUnlockService({this.available = true});
-
-  bool available;
-
-  /// Lần quét tới trả về lỗi này (vd: huỷ, không nhận ra).
-  String? failNext;
-  int prompts = 0;
-
-  @override
-  bool get platformSupported => true;
-
-  @override
-  Future<bool> isAvailable() async => available;
-
-  @override
-  Future<String?> authenticate(String reason) async {
-    prompts++;
-    final err = failNext;
-    failNext = null;
-    return err;
   }
 }

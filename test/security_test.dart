@@ -26,14 +26,12 @@ class Env {
       crypto: CryptoService(pinIterations: 1000),
       files: files,
       gateway: gateway,
-      face: face,
     );
   }
 
   final FakeBiometricService service;
   final files = MemoryFileStore();
   final gateway = FakeFileGateway();
-  final face = FakeFaceUnlockService();
   late final AppController c;
 }
 
@@ -215,73 +213,6 @@ void main() {
         );
       },
     );
-
-    test('khuôn mặt: máy không có vân tay vẫn bật và đăng nhập được', () async {
-      final e = Env(support: CanAuthenticateResponse.errorNoBiometricEnrolled);
-      await e.c.refreshSupport();
-      await e.c.createAccount('Thức', 'thuc', pinA);
-      await e.c.saveNote(note(e.c, 'Bí mật'));
-      expect(e.c.biometricAvailable, isFalse);
-      expect(e.c.faceAvailable, isTrue);
-
-      e.face.failNext = 'Bạn đã huỷ xác thực.';
-      expect(await e.c.setFaceUnlock(true), 'Bạn đã huỷ xác thực.');
-      expect(e.c.current!.faceUnlockEnabled, isFalse);
-
-      expect(await e.c.setFaceUnlock(true), isNull);
-      final a = e.c.current!;
-      expect(a.faceUnlockEnabled, isTrue);
-      expect(e.service.store[a.faceKeyStorage], isNotNull);
-      e.c.lock();
-
-      e.face.failNext = 'Không nhận diện được. Hãy thử lại.';
-      expect(await e.c.loginWithFace(a), contains('Không nhận diện'));
-      expect(e.c.isUnlocked, isFalse);
-
-      expect(await e.c.loginWithFace(a), isNull);
-      expect(e.c.data.activeNotes.single.title, 'Bí mật');
-    });
-
-    test('khuôn mặt: tắt thì xoá khoá, không đăng nhập được nữa', () async {
-      final e = Env();
-      await e.c.createAccount('Thức', 'thuc', pinA);
-      await e.c.setFaceUnlock(true);
-      final a = e.c.current!;
-      expect(await e.c.setFaceUnlock(false), isNull);
-      expect(e.service.store.containsKey(a.faceKeyStorage), isFalse);
-      e.c.lock();
-      expect(await e.c.loginWithFace(a), contains('Chưa bật'));
-    });
-
-    test('khuôn mặt: máy không cho dùng thì không bật được', () async {
-      final e = Env();
-      e.face.available = false;
-      await e.c.refreshSupport();
-      await e.c.createAccount('Thức', 'thuc', pinA);
-      expect(await e.c.setFaceUnlock(true), contains('khuôn mặt'));
-      expect(e.c.current!.faceUnlockEnabled, isFalse);
-    });
-
-    test('quên mật khẩu: đặt lại bằng khuôn mặt', () async {
-      final e = Env(support: CanAuthenticateResponse.errorNoBiometricEnrolled);
-      await e.c.refreshSupport();
-      await e.c.createAccount('Thức', 'thuc', pinA);
-      await e.c.setFaceUnlock(true);
-      final a = e.c.current!;
-      e.c.lock();
-      expect(await e.c.resetPasswordWithBiometric(a, pinB), isNull);
-      e.c.lock();
-      expect((await e.c.loginWithPassword(a, pinB)).isOk, isTrue);
-    });
-
-    test('xoá tài khoản xoá luôn khoá khuôn mặt', () async {
-      final e = Env();
-      await e.c.createAccount('Thức', 'thuc', pinA);
-      await e.c.setFaceUnlock(true);
-      final a = e.c.current!;
-      expect(await e.c.deleteAccount(pinA), isNull);
-      expect(e.service.store.containsKey(a.faceKeyStorage), isFalse);
-    });
 
     test(
       'sai mật khẩu 5 lần thì khoá tạm, nhập đúng cũng không vào được',

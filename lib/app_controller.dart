@@ -15,7 +15,6 @@ import 'models/account.dart';
 import 'models/vault_data.dart';
 import 'security/crypto_service.dart';
 import 'services/biometric_service.dart';
-import 'services/face_unlock_service.dart';
 
 /// Kết quả đăng nhập bằng mật khẩu.
 class LoginResult {
@@ -36,12 +35,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     CryptoService? crypto,
     FileStore? files,
     FileGateway? gateway,
-    FaceUnlockService? face,
   }) : service = service ?? BiometricService(),
        crypto = crypto ?? CryptoService(),
        files = files ?? DiskFileStore(),
-       gateway = gateway ?? const FileGateway(),
-       face = face ?? FaceUnlockService() {
+       gateway = gateway ?? const FileGateway() {
     repo = AccountRepository(this.service, this.crypto);
   }
 
@@ -49,12 +46,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   final CryptoService crypto;
   final FileStore files;
   final FileGateway gateway;
-  final FaceUnlockService face;
   late final AccountRepository repo;
-
-  /// Máy cho ứng dụng dùng nhận diện khuôn mặt / sinh trắc học loại yếu
-  /// (chỉ Android).
-  bool faceAvailable = false;
 
   /// Số lần nhập sai mật khẩu liên tiếp thì bị khoá tạm.
   static const maxAttempts = 5;
@@ -119,7 +111,6 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> refreshSupport() async {
     support = await service.checkSupport();
-    faceAvailable = await face.isAvailable();
     notifyListeners();
   }
 
@@ -294,90 +285,21 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final passErr = validatePassword(newPassword);
     if (passErr != null) return passErr;
     a = accounts.firstWhere((x) => x.id == a.id, orElse: () => a);
-    Uint8List key;
-    if (a.biometricEnabled) {
-      final r = await repo.unwrapWithBiometric(
-        a,
-        title: 'Xác thực để đặt lại mật khẩu',
-      );
-      if (!r.isOk) return r.error;
-      key = r.data!;
-    } else if (a.faceUnlockEnabled) {
-      final faceKey = await _faceKey(a, 'Xác thực khuôn mặt để đặt lại mật khẩu');
-      if (faceKey.error != null) return faceKey.error;
-      key = faceKey.key!;
-    } else {
+    if (!a.biometricEnabled) {
       return 'Tài khoản chưa bật $_bioLabel nên không thể đặt lại mật khẩu.';
     }
-    final updated = await repo.rewrap(a, key, newPassword);
+    final r = await repo.unwrapWithBiometric(
+      a,
+      title: 'Xác thực để đặt lại mật khẩu',
+    );
+    if (!r.isOk) return r.error;
+    final updated = await repo.rewrap(a, r.data!, newPassword);
     final err = await _replaceAccount(updated);
     if (err != null) return err;
-    return _openSession(updated, key);
+    return _openSession(updated, r.data!);
   }
 
   String get _bioLabel => 'đăng nhập sinh trắc học';
-
-  // ---------- Khuôn mặt (Android, local_auth) ----------
-  /// Quét khuôn mặt rồi lấy khoá dữ liệu đã cất cho đăng nhập khuôn mặt.
-  Future<({Uint8List? key, String? error})> _faceKey(
-    Account a,
-    String reason,
-  ) async {
-    final err = await withoutAutoLock(() => face.authenticate(reason));
-    if (err != null) return (key: null, error: err);
-    final key = await repo.loadFaceKey(a);
-    if (key == null) {
-      return (
-        key: null,
-        error: 'Chưa bật đăng nhập khuôn mặt cho tài khoản này. '
-            'Hãy đăng nhập bằng mật khẩu.',
-      );
-    }
-    return (key: key, error: null);
-  }
-
-  /// Trả về câu báo lỗi, hoặc null nếu đăng nhập được.
-  Future<String?> loginWithFace(Account a) async {
-    a = accounts.firstWhere((x) => x.id == a.id, orElse: () => a);
-    final locked = lockRemaining(a);
-    if (locked != null) {
-      return 'Nhập sai quá nhiều lần. Thử lại sau ${locked.inSeconds + 1} giây.';
-    }
-    final r = await _faceKey(a, 'Đăng nhập Secret Note (${a.name})');
-    if (r.error != null) return r.error;
-    return _openSession(a, r.key!);
-  }
-
-  Future<String?> verifyFace() async {
-    final a = _current;
-    if (a == null) return 'Chưa đăng nhập';
-    return withoutAutoLock(
-      () => face.authenticate('Xác thực khuôn mặt để mở Kho riêng tư'),
-    );
-  }
-
-  Future<String?> setFaceUnlock(bool enabled) async {
-    final a = _current;
-    final key = _key;
-    if (a == null || key == null) return 'Chưa đăng nhập';
-    if (enabled) {
-      if (!faceAvailable) await refreshSupport();
-      if (!faceAvailable) {
-        return 'Máy chưa đăng ký khuôn mặt hoặc không cho ứng dụng dùng '
-            'nhận diện khuôn mặt.';
-      }
-      // Quét thử một lần để xác nhận đúng chủ tài khoản đang bật.
-      final err = await withoutAutoLock(
-        () => face.authenticate('Xác thực để bật đăng nhập bằng khuôn mặt'),
-      );
-      if (err != null) return err;
-      final saveErr = await repo.storeFaceKey(a, key);
-      if (saveErr != null) return saveErr;
-    } else {
-      await repo.removeFaceKey(a);
-    }
-    return _replaceAccount(a.copyWith(faceUnlockEnabled: enabled));
-  }
 
   /// Khoá phiên: xoá khoá và dữ liệu đã giải mã khỏi bộ nhớ.
   void lock() {
@@ -459,7 +381,6 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
     await repo.deleteData(a);
     if (a.biometricEnabled) await repo.removeBiometricKey(a);
-    await repo.removeFaceKey(a);
     final next = [
       for (final x in accounts)
         if (x.id != a.id) x,

@@ -43,10 +43,6 @@ class _VaultScreenState extends State<VaultScreen> {
       final err = await c.verifyBiometric();
       ok = err == null;
       if (!ok && mounted) showMessage(context, err);
-    } else if (a.faceUnlockEnabled && c.faceAvailable) {
-      final err = await c.verifyFace();
-      ok = err == null;
-      if (!ok && mounted) showMessage(context, err);
     }
     if (!ok && mounted) {
       // Không có / huỷ sinh trắc học thì xác thực bằng mật khẩu.
