@@ -4,6 +4,7 @@
 // ở đây, không gọi trực tiếp BiometricStorage để dễ thay thế và kiểm thử.
 
 import 'package:biometric_storage/biometric_storage.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 /// Kết quả trả về cho UI, để UI không phải biết về AuthException.
@@ -199,8 +200,20 @@ class BiometricService {
     }
   }
 
-  String _describePlatformError(PlatformException e) {
-    final msg = '${e.code} ${e.message ?? ''}';
+  String _describePlatformError(PlatformException e) =>
+      describePlatformError('${e.code} ${e.message ?? ''}');
+
+  /// Đổi thông báo lỗi gốc của Android / iOS thành câu tiếng Việt.
+  @visibleForTesting
+  String describePlatformError(String msg) {
+    // Trên một số máy Android, canAuthenticate() vẫn báo "hỗ trợ" dù máy chưa
+    // đăng ký vân tay nào; tới lúc tạo khoá Android mới từ chối.
+    if (msg.contains('must be enrolled') ||
+        msg.contains('No biometrics enrolled') ||
+        msg.contains('NoBiometricEnrolled')) {
+      return 'Máy chưa đăng ký vân tay (hoặc không có cảm biến vân tay). '
+          'Vào Cài đặt điện thoại → Bảo mật → Vân tay để thêm, rồi bật lại.';
+    }
     // Khoá bị vô hiệu khi người dùng thêm/xoá vân tay sau khi đã lưu dữ liệu.
     if (msg.contains('KeyPermanentlyInvalidated')) {
       return 'Vân tay trên máy đã thay đổi nên khoá cũ không còn hợp lệ. '
@@ -209,6 +222,6 @@ class BiometricService {
     if (msg.contains('Lockout') || msg.contains('lockout')) {
       return 'Quét sai quá nhiều lần, cảm biến đang bị khoá tạm thời.';
     }
-    return 'Lỗi nền tảng: ${e.message ?? e.code}';
+    return 'Lỗi nền tảng: ${msg.trim()}';
   }
 }
