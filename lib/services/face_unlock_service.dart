@@ -46,7 +46,7 @@ class FaceUnlockService {
         authMessages: const [
           AndroidAuthMessages(
             signInTitle: 'Xác thực Secret Note',
-            signInHint: 'Nhìn vào camera trước hoặc chạm cảm biến vân tay',
+            signInHint: 'Dùng sinh trắc học đã đăng ký trên máy',
             cancelButton: 'Huỷ',
           ),
         ],
