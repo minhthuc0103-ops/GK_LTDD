@@ -1,6 +1,9 @@
 // Mục "Đăng nhập bằng sinh trắc học" trong Cài đặt và Trung tâm bảo mật.
-// Bấm vào hiện bảng chọn 1 trong 2 cách: vân tay hoặc Face ID (khuôn mặt).
-// Đổi sang cách kia bất cứ lúc nào bằng cách bấm lại và chọn.
+// Bấm vào hiện bảng chọn 1 trong 2 chế độ:
+//  - Bảo mật cao (vân tay): biometric_storage, chỉ nhận sinh trắc học loại mạnh.
+//  - Dễ dùng (cho phép khuôn mặt): local_auth, nhận cả khuôn mặt 2D (loại yếu).
+// Android không cho app chọn cảm biến: hộp quét do hệ điều hành mở, máy tự
+// chọn vân tay hay khuôn mặt. Hai chế độ chỉ khác nhau ở mức bảo mật.
 
 import 'package:material_ui/material_ui.dart';
 
@@ -12,8 +15,8 @@ class BiometricMethodTile extends StatelessWidget {
   const BiometricMethodTile({super.key});
 
   static String label(BiometricMethod m) => switch (m) {
-    BiometricMethod.fingerprint => 'Vân tay',
-    BiometricMethod.face => 'Face ID (khuôn mặt)',
+    BiometricMethod.fingerprint => 'Bảo mật cao (vân tay)',
+    BiometricMethod.face => 'Dễ dùng (cho phép khuôn mặt)',
     BiometricMethod.none => 'Tắt',
   };
 
@@ -33,55 +36,70 @@ class BiometricMethodTile extends StatelessWidget {
     final picked = await showModalBottomSheet<BiometricMethod>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
-              child: Text(
-                'Chọn cách đăng nhập',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(24, 0, 24, 4),
+                child: Text(
+                  'Chọn chế độ sinh trắc học',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+                ),
               ),
-            ),
-            _option(
-              ctx,
-              key: 'method_fingerprint',
-              method: BiometricMethod.fingerprint,
-              current: current,
-              title: faceOption
-                  ? 'Đăng nhập bằng vân tay'
-                  : 'Đăng nhập bằng $biometricName',
-              iconData: faceOption ? Icons.fingerprint : biometricIcon,
-              subtitle: c.biometricAvailable
-                  ? 'Bảo mật cao: khoá nằm trong chip bảo mật của máy'
-                  : c.service.describeSupport(c.support),
-              enabled: c.biometricAvailable,
-            ),
-            if (faceOption)
+              if (faceOption)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
+                  child: Text(
+                    'Máy sẽ tự chọn quét vân tay hay khuôn mặt, ứng dụng không '
+                    'chọn được. Hai chế độ khác nhau ở mức bảo mật.',
+                  ),
+                ),
               _option(
                 ctx,
-                key: 'method_face',
-                method: BiometricMethod.face,
+                key: 'method_fingerprint',
+                method: BiometricMethod.fingerprint,
                 current: current,
-                title: 'Đăng nhập bằng Face ID',
-                iconData: Icons.face_retouching_natural,
-                subtitle: c.faceAvailable
-                    ? 'Nhận diện khuôn mặt · bảo mật thấp hơn vân tay'
-                    : 'Máy chưa đăng ký khuôn mặt hoặc không cho ứng dụng dùng',
-                enabled: c.faceAvailable,
+                title: faceOption
+                    ? label(BiometricMethod.fingerprint)
+                    : 'Đăng nhập bằng $biometricName',
+                iconData: faceOption ? Icons.fingerprint : biometricIcon,
+                subtitle: c.biometricAvailable
+                    ? faceOption
+                          ? 'Chỉ nhận sinh trắc học loại mạnh (thường là vân tay). '
+                                'Khoá nằm trong chip bảo mật.'
+                          : 'Khoá nằm trong chip bảo mật của máy'
+                    : c.service.describeSupport(c.support),
+                enabled: c.biometricAvailable,
               ),
-            if (current != BiometricMethod.none)
-              ListTile(
-                key: const Key('method_none'),
-                leading: const Icon(Icons.block),
-                title: const Text('Tắt đăng nhập bằng sinh trắc học'),
-                subtitle: const Text('Chỉ đăng nhập bằng mật khẩu'),
-                onTap: () => Navigator.pop(ctx, BiometricMethod.none),
-              ),
-            const SizedBox(height: 8),
-          ],
+              if (faceOption)
+                _option(
+                  ctx,
+                  key: 'method_face',
+                  method: BiometricMethod.face,
+                  current: current,
+                  title: label(BiometricMethod.face),
+                  iconData: Icons.face_retouching_natural,
+                  subtitle: c.faceAvailable
+                      ? 'Nhận cả khuôn mặt 2D, máy chọn vân tay hoặc khuôn mặt. '
+                            'Bảo mật thấp hơn.'
+                      : 'Máy chưa đăng ký sinh trắc học hoặc không cho ứng dụng dùng',
+                  enabled: c.faceAvailable,
+                ),
+              if (current != BiometricMethod.none)
+                ListTile(
+                  key: const Key('method_none'),
+                  leading: const Icon(Icons.block),
+                  title: const Text('Tắt đăng nhập bằng sinh trắc học'),
+                  subtitle: const Text('Chỉ đăng nhập bằng mật khẩu'),
+                  onTap: () => Navigator.pop(ctx, BiometricMethod.none),
+                ),
+              const SizedBox(height: 8),
+            ],
+          ),
         ),
       ),
     );
@@ -89,9 +107,9 @@ class BiometricMethodTile extends StatelessWidget {
     if (picked == BiometricMethod.face) {
       final ok = await confirmDialog(
         context,
-        title: 'Dùng Face ID (khuôn mặt)?',
+        title: 'Dùng chế độ Dễ dùng?',
         message:
-            'Nhận diện khuôn mặt trên Android dùng camera thường (2D), '
+            'Chế độ này cho phép cả nhận diện khuôn mặt bằng camera thường (2D), '
             'bảo mật thấp hơn vân tay: người có khuôn mặt giống bạn hoặc '
             'ảnh chụp có thể mở được trên một số máy. Mật khẩu vẫn là lớp '
             'bảo vệ chính.',
@@ -106,7 +124,7 @@ class BiometricMethodTile extends StatelessWidget {
         err,
         picked == BiometricMethod.none
             ? 'Đã tắt đăng nhập bằng sinh trắc học'
-            : 'Đã chuyển sang đăng nhập bằng ${label(picked).toLowerCase()}',
+            : 'Đã chuyển sang: ${label(picked)}',
       );
     }
   }
@@ -151,7 +169,7 @@ class BiometricMethodTile extends StatelessWidget {
           title: const Text('Đăng nhập bằng sinh trắc học'),
           subtitle: Text(
             m == BiometricMethod.none
-                ? 'Đang tắt · bấm để chọn vân tay hoặc Face ID'
+                ? 'Đang tắt · bấm để chọn chế độ'
                 : 'Đang dùng: ${label(m)} · bấm để đổi',
           ),
           trailing: const Icon(Icons.chevron_right),
