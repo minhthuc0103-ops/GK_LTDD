@@ -9,6 +9,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
+import 'package:local_auth_android/local_auth_android.dart';
 
 class FaceUnlockService {
   FaceUnlockService([LocalAuthentication? auth])
@@ -39,6 +40,16 @@ class FaceUnlockService {
       final ok = await _auth.authenticate(
         localizedReason: reason,
         biometricOnly: true,
+        // Mặc định = true: nhận ra khuôn mặt rồi vẫn bắt bấm thêm "Xác nhận",
+        // không bấm thì hết giờ và báo không xác thực được.
+        sensitiveTransaction: false,
+        authMessages: const [
+          AndroidAuthMessages(
+            signInTitle: 'Xác thực Secret Note',
+            signInHint: 'Nhìn vào camera trước hoặc chạm cảm biến vân tay',
+            cancelButton: 'Huỷ',
+          ),
+        ],
       );
       return ok ? null : 'Không nhận diện được. Hãy thử lại.';
     } on LocalAuthException catch (e) {
