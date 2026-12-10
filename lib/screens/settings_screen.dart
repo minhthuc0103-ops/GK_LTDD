@@ -4,8 +4,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_controller.dart';
-import '../app_info.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/biometric_method_tile.dart';
 import '../widgets/ui_helpers.dart';
 import 'change_password_screen.dart';
 import 'security_center_screen.dart';
@@ -156,15 +156,7 @@ class SettingsScreen extends StatelessWidget {
                     onTap: () => _push(context, const SecurityCenterScreen()),
                   ),
                   const Divider(height: 1),
-                  SwitchListTile(
-                    secondary: Icon(biometricIcon),
-                    title: Text('Đăng nhập bằng $biometricName'),
-                    value: a.biometricEnabled,
-                    onChanged: c.biometricAvailable || a.biometricEnabled
-                        ? (v) =>
-                              SecurityCenterScreen.toggleBiometric(context, v)
-                        : null,
-                  ),
+                  const BiometricMethodTile(),
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.password),

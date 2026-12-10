@@ -4,7 +4,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_controller.dart';
-import '../app_info.dart';
+import '../widgets/biometric_method_tile.dart';
 import '../widgets/ui_helpers.dart';
 import 'change_password_screen.dart';
 
@@ -37,19 +37,6 @@ class SecurityCenterScreen extends StatelessWidget {
     if (context.mounted) showResult(context, err, 'Đã đổi thời gian tự khoá');
   }
 
-  static Future<void> toggleBiometric(BuildContext context, bool on) async {
-    final err = await AppScope.read(context).setBiometric(on);
-    if (context.mounted) {
-      showResult(
-        context,
-        err,
-        on
-            ? 'Đã bật đăng nhập $biometricName'
-            : 'Đã tắt đăng nhập $biometricName',
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -60,7 +47,7 @@ class SecurityCenterScreen extends StatelessWidget {
 
     final checks = [
       true, // luôn có mật khẩu
-      a.biometricEnabled,
+      a.biometricEnabled || a.faceUnlockEnabled,
       a.autoLockSeconds >= 0 && a.autoLockSeconds <= 60,
       true, // dữ liệu luôn được mã hoá
     ];
@@ -154,19 +141,7 @@ class SecurityCenterScreen extends StatelessWidget {
                     ),
                   ),
                   const Divider(height: 1),
-                  SwitchListTile(
-                    secondary: Icon(biometricIcon),
-                    title: Text('Đăng nhập bằng $biometricName'),
-                    subtitle: Text(
-                      c.biometricAvailable
-                          ? (a.biometricEnabled ? 'Đang bật' : 'Đang tắt')
-                          : c.service.describeSupport(c.support),
-                    ),
-                    value: a.biometricEnabled,
-                    onChanged: c.biometricAvailable || a.biometricEnabled
-                        ? (v) => toggleBiometric(context, v)
-                        : null,
-                  ),
+                  const BiometricMethodTile(),
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.timer_outlined),

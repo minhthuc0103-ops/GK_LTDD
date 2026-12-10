@@ -154,6 +154,28 @@ class AccountRepository {
   Future<void> removeBiometricKey(Account a) =>
       service.delete(name: a.bioKeyStorage);
 
+  // ---------- Khoá cho đăng nhập khuôn mặt (Android) ----------
+  // Khuôn mặt là sinh trắc học "yếu", không mở được Keystore, nên khoá dữ liệu
+  // được cất trong storage chỉ mã hoá; app chỉ đưa ra sau khi local_auth báo
+  // nhận diện đúng.
+  Future<String?> storeFaceKey(Account a, Uint8List key) async {
+    final r = await service.savePlain(a.faceKeyStorage, base64Encode(key));
+    return r.error;
+  }
+
+  Future<Uint8List?> loadFaceKey(Account a) async {
+    final r = await service.loadPlain(a.faceKeyStorage);
+    if (!r.isOk || r.data == null || r.data!.isEmpty) return null;
+    try {
+      return base64Decode(r.data!);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  Future<void> removeFaceKey(Account a) =>
+      service.deletePlain(a.faceKeyStorage);
+
   // ---------- Dữ liệu của tài khoản ----------
   Future<BiometricResult<VaultData>> loadData(Account a, Uint8List key) async {
     final r = await service.loadPlain(a.dataStorage);

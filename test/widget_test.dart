@@ -20,11 +20,12 @@ Future<void> settle(WidgetTester tester, [int steps = 30]) async {
 }
 
 AppController newController() => AppController(
-      service: FakeBiometricService(),
-      crypto: CryptoService(pinIterations: 1000),
-      files: MemoryFileStore(),
-      gateway: FakeFileGateway(),
-    );
+  service: FakeBiometricService(),
+  crypto: CryptoService(pinIterations: 1000),
+  files: MemoryFileStore(),
+  gateway: FakeFileGateway(),
+  face: FakeFaceUnlockService(),
+);
 
 Future<void> pumpApp(WidgetTester tester, AppController c) async {
   tester.view.physicalSize = const Size(1080, 2400);
@@ -42,10 +43,9 @@ Future<void> typePin(WidgetTester tester, String password) async {
 }
 
 Future<void> tapTab(WidgetTester tester, String label) async {
-  await tester.tap(find.descendant(
-    of: find.byType(NavigationBar),
-    matching: find.text(label),
-  ));
+  await tester.tap(
+    find.descendant(of: find.byType(NavigationBar), matching: find.text(label)),
+  );
   await settle(tester, 5);
 }
 
@@ -163,7 +163,9 @@ void main() {
 
     await tester.enterText(find.byKey(const Key('note_title')), 'Đề cương');
     await tester.enterText(
-        find.byKey(const Key('note_content')), 'Ôn chương biometric');
+      find.byKey(const Key('note_content')),
+      'Ôn chương biometric',
+    );
     await tester.tap(find.text('Học tập'));
     await tester.tap(find.byTooltip('Ghim'));
     await tester.tap(find.byTooltip('Lưu'));
@@ -199,7 +201,9 @@ void main() {
     await settle(tester, 10);
     await tester.tap(find.text('😄'));
     await tester.enterText(
-        find.byKey(const Key('journal_content')), 'Hôm nay demo thành công');
+      find.byKey(const Key('journal_content')),
+      'Hôm nay demo thành công',
+    );
     await tester.tap(find.byTooltip('Lưu'));
     await settle(tester, 15);
 
@@ -253,6 +257,8 @@ void main() {
   Future<void> deleteCurrentAccount(WidgetTester tester) async {
     await tapTab(tester, 'Cài đặt');
     await tester.scrollUntilVisible(find.text('Xoá tài khoản'), 200);
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, -300));
+    await settle(tester, 5);
     await tester.tap(find.text('Xoá tài khoản'));
     await settle(tester, 10);
     await tester.tap(find.text('Tiếp tục'));
@@ -292,4 +298,52 @@ void main() {
     expect(c.accounts, isEmpty);
     expect(find.text('Chào mừng đến Secret Note'), findsOneWidget);
   });
+
+  testWidgets('Đăng nhập bằng khuôn mặt (Android)', (tester) async {
+    final c = newController();
+    expect(await c.createAccount('Phạm Thái Phong', 'phong', pinA), isNull);
+    expect(await c.setFaceUnlock(true), isNull);
+    c.stopTimers();
+    c.lock();
+    await pumpApp(tester, c);
+
+    expect(find.byKey(const Key('login_biometric')), findsNothing);
+    await tester.tap(find.byKey(const Key('login_face')));
+    await settle(tester, 15);
+    expect(c.isUnlocked, isTrue);
+    expect(find.text('Phạm Thái Phong'), findsOneWidget);
+  });
+
+  testWidgets(
+    'Cài đặt: chọn sinh trắc học, đổi vân tay sang Face ID và ngược lại',
+    (tester) async {
+      final c = newController();
+      expect(await c.createAccount('Phan Thanh Trọng', 'trong', pinA), isNull);
+      c.stopTimers();
+      c.lock();
+      await pumpApp(tester, c);
+      await typePin(tester, pinA);
+      await tapTab(tester, 'Cài đặt');
+      final tile = find.byKey(const Key('biometric_method_tile'));
+      await tester.scrollUntilVisible(tile, 200);
+      expect(find.text('Đăng nhập bằng sinh trắc học'), findsOneWidget);
+
+      await tester.tap(tile);
+      await settle(tester, 10);
+      expect(find.byKey(const Key('method_fingerprint')), findsOneWidget);
+      expect(find.byKey(const Key('method_face')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('method_fingerprint')));
+      await settle(tester, 15);
+      expect(c.biometricMethod, BiometricMethod.fingerprint);
+
+      await tester.tap(tile);
+      await settle(tester, 10);
+      await tester.tap(find.byKey(const Key('method_face')));
+      await settle(tester, 10);
+      await tester.tap(find.text('Vẫn dùng'));
+      await settle(tester, 15);
+      expect(c.biometricMethod, BiometricMethod.face);
+      expect(c.current!.biometricEnabled, isFalse);
+    },
+  );
 }
