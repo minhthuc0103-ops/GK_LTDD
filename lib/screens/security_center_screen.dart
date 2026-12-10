@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_controller.dart';
 import '../app_info.dart';
+import '../widgets/face_unlock_tile.dart';
 import '../widgets/ui_helpers.dart';
 import 'change_password_screen.dart';
 
@@ -167,6 +168,7 @@ class SecurityCenterScreen extends StatelessWidget {
                         ? (v) => toggleBiometric(context, v)
                         : null,
                   ),
+                  const FaceUnlockTile(),
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.timer_outlined),
