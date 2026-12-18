@@ -6,6 +6,15 @@ Bài tập môn Lập trình di động. Ứng dụng ghi chú riêng tư làm t
 *Secret Note*, viết bằng **Flutter** và dùng package **`biometric_storage`**
 (vân tay trên Android, Face ID trên iPhone).
 
+## Nội dung nộp bài
+
+| Thành phần | Vị trí |
+|---|---|
+| Source code Flutter | Thư mục [`lib/`](lib), test trong [`test/`](test) |
+| Slide thuyết trình | [`docs/Biometric_Storage_Van_tay_Face_ID.pptx`](docs/Biometric_Storage_Van_tay_Face_ID.pptx) |
+| Tài liệu hướng dẫn | [`docs/HUONG_DAN.md`](docs/HUONG_DAN.md) (bản Word: [`docs/Huong_dan_su_dung_Biometric_Storage_Authentication.docx`](docs/Huong_dan_su_dung_Biometric_Storage_Authentication.docx)) |
+| Video demo | https://youtu.be/-j5I013mT-Y |
+
 ## Chức năng
 
 | Khu vực | Nội dung |
